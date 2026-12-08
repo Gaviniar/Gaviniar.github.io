@@ -18,7 +18,7 @@ export const CATEGORIES = ['全部', '技术攻略', '设计手记', '随笔思�
 function hydrateMdArticle(item, idx) {
   const parsed = parseMarkdown(item.markdown || '');
   const toc = [
-    { id: 'sec-overview', num: '00', label: '文章导览' },
+    { id: 'sec-overview', num: '·', label: '概览' },
     ...parsed.toc
   ];
   const postObj = {
@@ -28,7 +28,7 @@ function hydrateMdArticle(item, idx) {
     index: String(idx).padStart(2, '0'),
     pinned: Boolean(item.pinned),
     category: item.category || '随笔思考',
-    categoryEn: 'ARTICLE // MD',
+    categoryEn: 'ESSAY',
     date: item.date || '2026.01.01',
     readTime: item.readTime || estimateReadTime(item.markdown || ''),
     wordCount: estimateWordCount(item.markdown || ''),

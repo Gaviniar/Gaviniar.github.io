@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-time="night" data-season="autumn" data-weather="clear" data-tone="dark" data-reading-glass="balanced">
+<html lang="zh-CN" data-time="night" data-season="autumn" data-weather="clear" data-tone="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,91 +7,108 @@
   <meta name="description" content="Gavin's Blog — 小舟从此逝，江海寄余生。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <!-- Brand serif (Cormorant Garamond), Mixed Latin/Digits (Lora), Clean Body (Noto Sans SC), Code-only Mono (IBM Plex Mono) -->
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400;600&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!-- LXGW WenKai (霞鹜文楷) unicode-range subset webfont (Regular 400 + Bold 700) via jsDelivr -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-bold.css" />
 </head>
 <body>
-  <!-- SVG Optical Refraction Filter for Liquid Glass accents -->
-  <svg class="svg-defs" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="liquid-glass-sheen" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
-
-  <!-- Living Western Fantasy Pastoral Manor Stage -->
+  <!-- Unified Dynamic Solid Atmosphere Canvas + Firewatch Multi-layer Manor Parallax Stage -->
   <div id="manor-stage" aria-hidden="true">
-    <div class="manor-parallax-wrap" id="manor-parallax">
-      <!-- Dual-buffer lazy crossfade slots for 12-image (4 seasons × day/golden/night) backdrop engine -->
-      <img class="manor-layer" id="manor-slot-a" alt="" />
-      <img class="manor-layer" id="manor-slot-b" alt="" />
-      <!-- Dynamic Sky & Time-of-Day Color Grading Layers -->
-      <div class="manor-sky-veil"></div>
-      <div class="manor-time-grade"></div>
-      <div class="manor-weather-veil"></div>
-      <!-- Animated Hearth Firelight & Warm Interior Spill -->
-      <div class="manor-hearth-glow" id="hearth-glow"></div>
-      <div class="manor-cottage-glow" id="cottage-glow"></div>
+    <!-- Subtle top atmospheric light halo synchronized with time/season/weather -->
+    <div class="ambient-sky-halo"></div>
+
+    <!-- Layer 1 (0.35x Slow Parallax): 12-scene living Western fantasy manor painting -->
+    <div class="manor-parallax-stage" id="manor-parallax-stage">
+      <div class="manor-parallax-wrap" id="manor-parallax">
+        <img class="manor-layer" id="manor-slot-a" alt="" />
+        <img class="manor-layer" id="manor-slot-b" alt="" />
+        <div class="manor-sky-veil"></div>
+        <div class="manor-time-grade"></div>
+        <div class="manor-weather-veil"></div>
+        <div class="manor-hearth-glow" id="hearth-glow"></div>
+        <div class="manor-cottage-glow" id="cottage-glow"></div>
+      </div>
+      <div class="manor-vignette"></div>
+      <!-- Feather-light bottom edge mist (kept restrained at scroll=0 so bridge & path stay crystal clear) -->
+      <div class="manor-horizon-mist"></div>
     </div>
-    <!-- Real-time 60fps Canvas: Stars, Embers, Rain, Snow, Petals, Leaves, Mist, Fireflies -->
+
+    <!-- Layer 2 (1.00x Foreground Parallax): Soft Firewatch alpine mountain & pine silhouette rising seamlessly into solid canvas -->
+    <div class="manor-ridge-curtain" id="manor-ridge-curtain">
+      <div class="ridge-soft-mist"></div>
+      <svg class="ridge-svg" viewBox="0 0 1440 220" preserveAspectRatio="none" focusable="false">
+        <!-- Far misty ridge line -->
+        <path class="ridge-far" d="M0,176 C128,154 236,120 374,132 C492,142 586,164 714,148 C846,132 952,96 1086,112 C1214,128 1326,158 1440,144 L1440,220 L0,220 Z" />
+        <!-- Soft distant pine treeline accents on left & right shoulders -->
+        <path class="ridge-mid" d="M0,188 L26,174 L42,181 L64,162 L84,176 L108,166 L132,182 C228,176 320,158 438,168 C584,180 718,194 868,178 C992,165 1104,154 1218,166 L1246,152 L1266,164 L1292,146 L1314,160 L1342,148 L1366,162 L1398,154 L1440,168 L1440,220 L0,220 Z" />
+        <!-- Foreground solid alpine hill & refined conifer tips seamlessly joining solid canvas -->
+        <path class="ridge-near" d="M0,202 C92,190 176,178 274,186 C388,195 512,208 656,204 C812,199 956,184 1112,188 C1232,191 1344,198 1440,192 L1440,220 L0,220 Z" />
+      </svg>
+      <div class="ridge-solid-body"></div>
+    </div>
+
+    <!-- Layer 3: Subtle tactile paper / film micro-grain overlay (~2.5% opacity on solid canvas) -->
+    <div class="atmosphere-paper-grain"></div>
+
+    <!-- Layer 4: Fixed 60fps Living Weather & Seasonal Particles (runs continuously across Home & all inner pages) -->
     <canvas id="atmosphere-canvas"></canvas>
-    <div class="manor-vignette"></div>
   </div>
 
-  <!-- Top Floating Liquid Glass Navigation & Live Beijing-Time HUD -->
-  <header class="glass-dock" id="glass-dock">
+  <!-- Whisper-light Wallpaper Corner Atmosphere Trigger (Visible only at Home scroll=0) -->
+  <button type="button" class="wallpaper-atmo-whisper" id="wallpaper-atmo-whisper" aria-expanded="false" aria-controls="atmosphere-panel" title="切换时段、季节与天气">
+    <span class="whisper-dot" aria-hidden="true"></span>
+    <span class="whisper-clock" id="whisper-clock">--:--</span>
+    <span class="whisper-sep" aria-hidden="true">·</span>
+    <span class="whisper-env" id="whisper-env">秋 · 晴</span>
+  </button>
+
+  <!-- Minimal Atmospheric Top Navigation (Fades in gently after Home opening; fixed on inner pages) -->
+  <header class="site-header" id="glass-dock">
     <div class="dock-inner">
       <a href="#/" class="brand-mark" data-route="home">
-        <span class="brand-dot" aria-hidden="true"></span>
         <span class="brand-name">Gavin's Blog</span>
       </a>
 
       <nav class="dock-nav" aria-label="主导航">
-        <a href="#/" class="nav-link" data-nav="home">
-          <span class="nav-idx">01</span>首页
-        </a>
-        <a href="#/posts" class="nav-link" data-nav="posts">
-          <span class="nav-idx">02</span>文章
-        </a>
-        <a href="#/notes" class="nav-link" data-nav="notes">
-          <span class="nav-idx">03</span>碎碎念
-        </a>
-        <a href="#/about" class="nav-link" data-nav="about">
-          <span class="nav-idx">04</span>关于
-        </a>
+        <a href="#/" class="nav-link" data-nav="home">首页</a>
+        <a href="#/posts" class="nav-link" data-nav="posts">文章</a>
+        <a href="#/notes" class="nav-link" data-nav="notes">动态</a>
+        <a href="#/about" class="nav-link" data-nav="about">关于</a>
       </nav>
 
       <div class="dock-controls">
-        <button type="button" class="hud-pill" id="atmosphere-toggle" aria-expanded="false" aria-controls="atmosphere-panel" title="切换北京时间时段、季节与天气">
+        <button type="button" class="hud-pill" id="atmosphere-toggle" aria-expanded="false" aria-controls="atmosphere-panel" title="切换时段、季节与天气">
           <span class="hud-clock" id="beijing-clock">--:--</span>
-          <span class="hud-sep">·</span>
+          <span class="hud-sep" aria-hidden="true">·</span>
           <span class="hud-phase" id="hud-phase-label">深夜</span>
-          <span class="hud-sep">·</span>
-          <span class="hud-env" id="hud-env-label">秋 / 晴</span>
+          <span class="hud-sep" aria-hidden="true">·</span>
+          <span class="hud-env" id="hud-env-label">秋 · 晴</span>
           <svg class="hud-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+            <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
 
-        <button type="button" class="zen-btn" id="zen-toggle" title="纯粹赏景：隐藏文字界面，欣赏雪山、盔甲与炉火">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
-            <path d="M1.5 8C3.2 4.8 5.4 3.5 8 3.5C10.6 3.5 12.8 4.8 14.5 8C12.8 11.2 10.6 12.5 8 12.5C5.4 12.5 3.2 11.2 1.5 8Z" stroke="currentColor" stroke-width="1.3"/>
-            <circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.3"/>
+        <button type="button" class="zen-btn" id="zen-toggle" title="隐藏文字，仅查看背景">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path d="M1.5 8C3.2 4.8 5.4 3.5 8 3.5C10.6 3.5 12.8 4.8 14.5 8C12.8 11.2 10.6 12.5 8 12.5C5.4 12.5 3.2 11.2 1.5 8Z" stroke="currentColor" stroke-width="1.25"/>
+            <circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.25"/>
           </svg>
-          <span>赏景</span>
+          <span>纯背景</span>
         </button>
       </div>
     </div>
 
-    <!-- Collapsible Liquid Glass Atmosphere Control Panel -->
-    <section class="atmosphere-panel" id="atmosphere-panel" hidden aria-label="庄园气象与时间控制">
+    <!-- Collapsible Atmosphere Control Panel -->
+    <section class="atmosphere-panel" id="atmosphere-panel" hidden aria-label="背景时间与天气设置">
       <div class="atmo-grid">
         <div class="atmo-group">
           <div class="atmo-head">
-            <span class="atmo-kicker">01 / BEIJING TIME (UTC+8)</span>
+            <span class="atmo-kicker">北京时间 · UTC+8</span>
             <button type="button" class="atmo-auto-btn is-active" id="auto-time-btn">
-              <span class="pulse-dot"></span>自动同步北京时间
+              <span class="pulse-dot" aria-hidden="true"></span>自动同步
             </button>
           </div>
           <div class="atmo-pills atmo-pills-6" id="time-pills"></div>
@@ -99,16 +116,16 @@
 
         <div class="atmo-group">
           <div class="atmo-head">
-            <span class="atmo-kicker">02 / SEASON · 季节变换</span>
-            <span class="atmo-meta" id="season-meta">自动按公历月份</span>
+            <span class="atmo-kicker">季节</span>
+            <span class="atmo-meta" id="season-meta">按月份</span>
           </div>
           <div class="atmo-pills atmo-pills-4" id="season-pills"></div>
         </div>
 
         <div class="atmo-group">
           <div class="atmo-head">
-            <span class="atmo-kicker">03 / WEATHER · 气象状态</span>
-            <span class="atmo-meta" id="weather-meta">实时粒子渲染</span>
+            <span class="atmo-kicker">天气</span>
+            <span class="atmo-meta" id="weather-meta">背景特效</span>
           </div>
           <div class="atmo-pills atmo-pills-4" id="weather-pills"></div>
         </div>
@@ -119,11 +136,11 @@
   <!-- Floating Zen Mode Restore Bar -->
   <div class="zen-restore-bar" id="zen-restore-bar" hidden>
     <div class="zen-status">
-      <span class="zen-clock" id="zen-clock">--:--:-- CST</span>
-      <span class="zen-sep">/</span>
+      <span class="zen-clock" id="zen-clock">--:--:--</span>
+      <span class="zen-sep" aria-hidden="true">·</span>
       <span id="zen-scene-desc">深夜 · 秋 · 晴</span>
     </div>
-    <button type="button" class="zen-exit-btn" id="zen-exit-btn">返回博客界面</button>
+    <button type="button" class="zen-exit-btn" id="zen-exit-btn">返回页面</button>
   </div>
 
   <!-- Main Blog Viewport -->

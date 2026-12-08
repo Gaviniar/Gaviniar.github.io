@@ -27,6 +27,8 @@ export class ManorCanvasFX {
     };
 
     this.pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    this.stageParallaxY = 0;
+    this.backdropVisibility = 1;
     this.stars = [];
     this.shootingStar = null;
     this.embers = [];
@@ -95,13 +97,18 @@ export class ManorCanvasFX {
     }
 
     const offsetX = (vw - drawW) / 2 - this.pointer.x * 13;
-    const offsetY = (vh - drawH) / 2 - this.pointer.y * 8;
+    const offsetY = (vh - drawH) / 2 - this.pointer.y * 8 + this.stageParallaxY;
     return {
       x: offsetX + nx * drawW,
       y: offsetY + ny * drawH,
       drawW,
       drawH
     };
+  }
+
+  setBackdropParallax(stageParallaxY = 0, backdropVisibility = 1) {
+    this.stageParallaxY = stageParallaxY;
+    this.backdropVisibility = Math.max(0, Math.min(1, backdropVisibility));
   }
 
   updateState(snapshot) {
@@ -126,10 +133,10 @@ export class ManorCanvasFX {
     this.stars = Array.from({ length: 92 }, () => ({
       nx: 0.20 + Math.random() * 0.62,
       ny: 0.04 + Math.random() * 0.34,
-      r: 0.6 + Math.random() * 1.5,
+      r: 0.5 + Math.random() * 0.95,
       phase: Math.random() * Math.PI * 2,
       speed: 0.8 + Math.random() * 2.1,
-      alpha: 0.35 + Math.random() * 0.65
+      alpha: 0.32 + Math.random() * 0.58
     }));
   }
 
@@ -220,11 +227,11 @@ export class ManorCanvasFX {
           kind: 'snow',
           x: Math.random() * this.width,
           y: Math.random() * this.height,
-          r: 1.2 + depth * 3.2,
+          r: 0.95 + depth * 1.95,
           speedY: 22 + depth * 44,
           speedX: 16 + depth * 28,
           wobble: Math.random() * Math.PI * 2,
-          alpha: 0.36 + depth * 0.56
+          alpha: 0.32 + depth * 0.48
         });
       }
       return;
@@ -279,16 +286,16 @@ export class ManorCanvasFX {
         });
       }
     } else if (season === 'summer' && (timePhase === 'dusk' || timePhase === 'night')) {
-      for (let i = 0; i < 38; i++) {
+      for (let i = 0; i < 36; i++) {
         this.particles.push({
           kind: 'firefly',
-          x: this.width * (0.18 + Math.random() * 0.68),
-          y: this.height * (0.34 + Math.random() * 0.54),
-          r: 1.5 + Math.random() * 2.3,
-          vx: (Math.random() - 0.35) * 18,
-          vy: (Math.random() - 0.5) * 12,
+          x: this.width * (0.14 + Math.random() * 0.72),
+          y: this.height * (0.30 + Math.random() * 0.58),
+          r: 0.95 + Math.random() * 1.25,
+          vx: (Math.random() - 0.35) * 16,
+          vy: (Math.random() - 0.5) * 11,
           phase: Math.random() * Math.PI * 2,
-          speed: 1.3 + Math.random() * 2.2
+          speed: 1.2 + Math.random() * 2.0
         });
       }
     } else if (season === 'winter') {
@@ -297,11 +304,11 @@ export class ManorCanvasFX {
           kind: 'snow',
           x: Math.random() * this.width,
           y: Math.random() * this.height,
-          r: 0.9 + Math.random() * 2.0,
+          r: 0.8 + Math.random() * 1.5,
           speedY: 12 + Math.random() * 22,
           speedX: 14 + Math.random() * 24,
           wobble: Math.random() * Math.PI * 2,
-          alpha: 0.28 + Math.random() * 0.38
+          alpha: 0.24 + Math.random() * 0.34
         });
       }
     } else {
@@ -351,22 +358,26 @@ export class ManorCanvasFX {
 
     const { timePhase, weather, hearthPower } = this.state;
     const isNativeArt = document.documentElement.dataset.artMode === 'native';
+    const isLightTone = document.documentElement.dataset.tone === 'light';
+    const isZen = document.body.classList.contains('is-zen');
+    const stageVis = isZen ? 1 : this.backdropVisibility;
+    const isSolidReading = !isZen && stageVis < 0.35;
 
-    // 1. Twilight / Midnight Stars & Occasional Shooting Star
+    // 1. Twilight / Midnight Stars & Occasional Shooting Star (delicate pinpoints; quieter on solid reading pages)
     if ((timePhase === 'night' || timePhase === 'dusk') && weather !== 'rain') {
-      // In native night artwork (which already paints rich stars/Milky Way), add only subtle twinkling accents + shooting stars
-      const skyAlpha = (timePhase === 'night' ? (isNativeArt ? 0.38 : 0.94) : 0.36) * (weather === 'mist' ? 0.42 : 1);
+      const baseSky = timePhase === 'night' ? (isNativeArt ? 0.34 : 0.84) : 0.28;
+      const skyAlpha = baseSky * (weather === 'mist' ? 0.36 : 1) * (0.22 + 0.78 * stageVis);
       ctx.save();
       for (const s of this.stars) {
         const pos = this.imgToScreen(s.nx, s.ny);
         const twinkle = 0.52 + 0.48 * Math.sin(t * s.speed + s.phase);
-        ctx.fillStyle = `rgba(235, 245, 255, ${(s.alpha * twinkle * skyAlpha).toFixed(3)})`;
+        ctx.fillStyle = `rgba(242, 238, 228, ${(s.alpha * twinkle * skyAlpha).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, s.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      if (timePhase === 'night' && weather === 'clear') {
+      if (timePhase === 'night' && weather === 'clear' && stageVis > 0.2) {
         if (!this.shootingStar && Math.random() < dt * 0.16) {
           this.shootingStar = {
             x: this.width * (0.26 + Math.random() * 0.36),
@@ -401,14 +412,14 @@ export class ManorCanvasFX {
       ctx.restore();
     }
 
-    // 2. Volumetric Sun Shafts during Sunrise & Sunset (Clear)
-    if ((timePhase === 'sunrise' || timePhase === 'sunset') && weather === 'clear') {
+    // 2. Volumetric Sun Shafts during Sunrise & Sunset (Clear, anchored to visible manor sky)
+    if ((timePhase === 'sunrise' || timePhase === 'sunset') && weather === 'clear' && stageVis > 0.05) {
       ctx.save();
       const shaftColor = timePhase === 'sunrise' ? '255, 210, 162' : '255, 144, 74';
       const origin = this.imgToScreen(timePhase === 'sunrise' ? 0.66 : 0.34, 0.15);
       const grad = ctx.createRadialGradient(origin.x, origin.y, 10, origin.x, origin.y, this.width * 0.56);
-      grad.addColorStop(0, `rgba(${shaftColor}, 0.22)`);
-      grad.addColorStop(0.5, `rgba(${shaftColor}, 0.06)`);
+      grad.addColorStop(0, `rgba(${shaftColor}, ${(0.22 * stageVis).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(${shaftColor}, ${(0.06 * stageVis).toFixed(3)})`);
       grad.addColorStop(1, `rgba(${shaftColor}, 0)`);
       ctx.globalCompositeOperation = 'screen';
       ctx.fillStyle = grad;
@@ -416,178 +427,169 @@ export class ManorCanvasFX {
       ctx.restore();
     }
 
-    // 3. Distant Manor Chimney Smoke Bending in the Wind (subtle in native art)
-    ctx.save();
-    const smokeTint = timePhase === 'night' || timePhase === 'dusk' ? '185, 200, 224' : '244, 246, 250';
-    const smokeOriginX = isNativeArt ? 0.846 : 0.715;
-    const smokeOriginY = isNativeArt ? 0.555 : 0.415;
-    for (const puff of this.smokePuffs) {
-      puff.age += dt;
-      if (puff.age >= puff.maxAge) {
-        puff.age = 0;
-        puff.drift = Math.random() * Math.PI * 2;
-      }
-      const p = puff.age / puff.maxAge;
-      const sx = smokeOriginX + p * 0.055 * wind + Math.sin(t * 1.4 + puff.drift) * 0.004 * p;
-      const sy = smokeOriginY - p * 0.115;
-      const pos = this.imgToScreen(sx, sy);
-      const radius = (6 + p * 26) * puff.scale;
-      const alpha = Math.sin(p * Math.PI) * (isNativeArt ? 0.065 : (timePhase === 'night' ? 0.10 : 0.16));
-      const g = ctx.createRadialGradient(pos.x, pos.y, 1, pos.x, pos.y, radius);
-      g.addColorStop(0, `rgba(${smokeTint}, ${alpha.toFixed(3)})`);
-      g.addColorStop(1, `rgba(${smokeTint}, 0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 4. Drifting Alpine Valley Mist (moves faster with wind)
-    const mistStrength = weather === 'mist' ? 1.0 : weather === 'rain' ? 0.52 : timePhase === 'sunrise' ? 0.34 : 0.08;
-    ctx.save();
-    const mistTint = timePhase === 'night' || timePhase === 'dusk'
-      ? '150, 178, 224'
-      : timePhase === 'sunset'
-        ? '255, 208, 182'
-        : '238, 246, 255';
-    for (const m of this.mistClouds) {
-      m.x += m.speed * wind * dt;
-      if (m.x - m.w > this.width) m.x = -m.w;
-      const g = ctx.createRadialGradient(m.x, m.y, m.h * 0.1, m.x, m.y, m.w * 0.65);
-      g.addColorStop(0, `rgba(${mistTint}, ${(m.alpha * mistStrength).toFixed(3)})`);
-      g.addColorStop(1, `rgba(${mistTint}, 0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y, m.w * 0.65, m.h * 0.65, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 5. Poetic Wind-Stream Ribbons (有风吹的感觉 — subtle curving gusts across valley)
-    ctx.save();
-    const ribbonTint = timePhase === 'night' || timePhase === 'dusk'
-      ? '210, 228, 255'
-      : timePhase === 'sunset'
-        ? '255, 232, 200'
-        : '255, 255, 255';
-    for (const r of this.windRibbons) {
-      r.progress += r.speed * (0.7 + wind * 0.55) * dt;
-      if (r.progress > 1.35) {
-        Object.assign(r, this.makeWindRibbon(0.25 + Math.random() * 0.55));
-      }
-      if (r.progress < -0.1) continue;
-
-      const startX = (r.progress - r.length) * this.width;
-      const endX = r.progress * this.width;
-      const baseY = r.yBase * this.height;
-      const fade = Math.sin(Math.max(0, Math.min(1, r.progress / 1.15)) * Math.PI);
-      const a = r.alpha * fade * Math.min(1.4, wind * 0.85);
-      if (a <= 0.008) continue;
-
-      const grad = ctx.createLinearGradient(startX, baseY, endX, baseY);
-      grad.addColorStop(0, `rgba(${ribbonTint}, 0)`);
-      grad.addColorStop(0.5, `rgba(${ribbonTint}, ${a.toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${ribbonTint}, 0)`);
-
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      const steps = 18;
-      for (let i = 0; i <= steps; i++) {
-        const u = i / steps;
-        const px = startX + (endX - startX) * u;
-        const py = baseY + Math.sin(u * Math.PI * r.freq + t * 2.2 + r.phase) * r.amp * (0.4 + 0.6 * u);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 6. Lively Hearth Fire Glow + Luminous Rising Sparks with Trails (炉子火星)
-    const hearthPos = this.imgToScreen(isNativeArt ? 0.055 : 0.068, isNativeArt ? 0.48 : 0.585);
-    const flicker = 0.86 + 0.14 * Math.sin(t * 8.2) + 0.08 * Math.sin(t * 19.7) + 0.04 * Math.cos(t * 31.3);
-    const fireAlpha = (isNativeArt ? (0.08 + hearthPower * 0.14) : (0.18 + hearthPower * 0.38)) * flicker;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-
-    // Warm forge / hearth window breathing glow
-    const fireRadius = Math.max(this.width, this.height) * (isNativeArt ? 0.15 : (0.22 + hearthPower * 0.16));
-    const fireGrad = ctx.createRadialGradient(hearthPos.x, hearthPos.y, 4, hearthPos.x, hearthPos.y, fireRadius);
-    fireGrad.addColorStop(0, `rgba(255, 206, 112, ${(fireAlpha * 0.90).toFixed(3)})`);
-    fireGrad.addColorStop(0.28, `rgba(255, 118, 36, ${(fireAlpha * 0.48).toFixed(3)})`);
-    fireGrad.addColorStop(0.65, `rgba(218, 66, 16, ${(fireAlpha * 0.14).toFixed(3)})`);
-    fireGrad.addColorStop(1, 'rgba(218, 66, 16, 0)');
-    ctx.fillStyle = fireGrad;
-    ctx.beginPath();
-    ctx.arc(hearthPos.x, hearthPos.y, fireRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Flickering inner flame licks (only boosted in simulated open-hearth art)
-    if (!isNativeArt) {
-      for (let f = 0; f < 3; f++) {
-        const fx = hearthPos.x + Math.sin(t * (7 + f * 3.1) + f * 2) * (6 + f * 3);
-        const fy = hearthPos.y - 4 - Math.abs(Math.sin(t * (9 + f * 2.5))) * 14;
-        const fr = (18 + f * 10) * flicker;
-        const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, fr);
-        fg.addColorStop(0, `rgba(255, 244, 196, ${(0.34 * flicker).toFixed(3)})`);
-        fg.addColorStop(0.5, `rgba(255, 132, 34, ${(0.22 * flicker).toFixed(3)})`);
-        fg.addColorStop(1, 'rgba(255, 92, 12, 0)');
-        ctx.fillStyle = fg;
+    // 3. Distant Manor Chimney Smoke Bending in the Wind (fades smoothly as manor scrolls away)
+    if (stageVis > 0.05) {
+      ctx.save();
+      const smokeTint = timePhase === 'night' || timePhase === 'dusk' ? '185, 200, 224' : '244, 246, 250';
+      const smokeOriginX = isNativeArt ? 0.846 : 0.715;
+      const smokeOriginY = isNativeArt ? 0.555 : 0.415;
+      for (const puff of this.smokePuffs) {
+        puff.age += dt;
+        if (puff.age >= puff.maxAge) {
+          puff.age = 0;
+          puff.drift = Math.random() * Math.PI * 2;
+        }
+        const p = puff.age / puff.maxAge;
+        const sx = smokeOriginX + p * 0.055 * wind + Math.sin(t * 1.4 + puff.drift) * 0.004 * p;
+        const sy = smokeOriginY - p * 0.115;
+        const pos = this.imgToScreen(sx, sy);
+        const radius = (6 + p * 26) * puff.scale;
+        const alpha = Math.sin(p * Math.PI) * (isNativeArt ? 0.065 : (timePhase === 'night' ? 0.10 : 0.16)) * stageVis;
+        const g = ctx.createRadialGradient(pos.x, pos.y, 1, pos.x, pos.y, radius);
+        g.addColorStop(0, `rgba(${smokeTint}, ${alpha.toFixed(3)})`);
+        g.addColorStop(1, `rgba(${smokeTint}, 0)`);
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
     }
 
-    // Glowing flying sparks / embers curving rightwards in the breeze
-    for (const e of this.embers) {
-      e.prevNx = e.nx;
-      e.prevNy = e.ny;
-      e.life += dt;
-      if (e.life >= e.maxLife) {
-        Object.assign(e, this.makeEmber(false));
+    // 4. Drifting Alpine Valley Mist (fades out on solid reading canvas to avoid blurry light ovals over text)
+    const baseMist = weather === 'mist' ? 1.0 : weather === 'rain' ? 0.48 : timePhase === 'sunrise' ? 0.32 : 0.08;
+    const mistVisibility = weather === 'mist' ? (0.22 + 0.78 * stageVis) : stageVis;
+    const mistStrength = baseMist * mistVisibility;
+    if (mistStrength > 0.005) {
+      ctx.save();
+      const mistTint = timePhase === 'night' || timePhase === 'dusk'
+        ? '150, 178, 224'
+        : timePhase === 'sunset'
+          ? '255, 208, 182'
+          : '238, 246, 255';
+      for (const m of this.mistClouds) {
+        m.x += m.speed * wind * dt;
+        if (m.x - m.w > this.width) m.x = -m.w;
+        const g = ctx.createRadialGradient(m.x, m.y, m.h * 0.1, m.x, m.y, m.w * 0.65);
+        g.addColorStop(0, `rgba(${mistTint}, ${(m.alpha * mistStrength).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${mistTint}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y, m.w * 0.65, m.h * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 5. Poetic Wind-Stream Ribbons (active across opening manor & Zen view; hidden on solid reading pages)
+    if (stageVis > 0.08) {
+      ctx.save();
+      const ribbonTint = timePhase === 'night' || timePhase === 'dusk'
+        ? '210, 228, 255'
+        : timePhase === 'sunset'
+          ? '255, 232, 200'
+          : '255, 255, 255';
+      const ribbonScale = stageVis * stageVis;
+      for (const r of this.windRibbons) {
+        r.progress += r.speed * (0.7 + wind * 0.55) * dt;
+        if (r.progress > 1.35) {
+          Object.assign(r, this.makeWindRibbon(0.25 + Math.random() * 0.55));
+        }
+        if (r.progress < -0.1) continue;
+
+        const startX = (r.progress - r.length) * this.width;
+        const endX = r.progress * this.width;
+        const baseY = r.yBase * this.height;
+        const fade = Math.sin(Math.max(0, Math.min(1, r.progress / 1.15)) * Math.PI);
+        const a = r.alpha * fade * Math.min(1.4, wind * 0.85) * ribbonScale;
+        if (a <= 0.008) continue;
+
+        const grad = ctx.createLinearGradient(startX, baseY, endX, baseY);
+        grad.addColorStop(0, `rgba(${ribbonTint}, 0)`);
+        grad.addColorStop(0.5, `rgba(${ribbonTint}, ${a.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${ribbonTint}, 0)`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        const steps = 18;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const px = startX + (endX - startX) * u;
+          const py = baseY + Math.sin(u * Math.PI * r.freq + t * 2.2 + r.phase) * r.amp * (0.4 + 0.6 * u);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 6. Lively Hearth Fire Glow + Luminous Rising Sparks (anchored to cottage hearth; fades with stage parallax)
+    if (stageVis > 0.04) {
+      const hearthPos = this.imgToScreen(isNativeArt ? 0.055 : 0.068, isNativeArt ? 0.48 : 0.585);
+      const flicker = 0.86 + 0.14 * Math.sin(t * 8.2) + 0.08 * Math.sin(t * 19.7) + 0.04 * Math.cos(t * 31.3);
+      const fireAlpha = (isNativeArt ? (0.08 + hearthPower * 0.14) : (0.18 + hearthPower * 0.38)) * flicker * stageVis;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      const fireRadius = Math.max(this.width, this.height) * (isNativeArt ? 0.15 : (0.22 + hearthPower * 0.16));
+      const fireGrad = ctx.createRadialGradient(hearthPos.x, hearthPos.y, 4, hearthPos.x, hearthPos.y, fireRadius);
+      fireGrad.addColorStop(0, `rgba(255, 206, 112, ${(fireAlpha * 0.90).toFixed(3)})`);
+      fireGrad.addColorStop(0.28, `rgba(255, 118, 36, ${(fireAlpha * 0.48).toFixed(3)})`);
+      fireGrad.addColorStop(0.65, `rgba(218, 66, 16, ${(fireAlpha * 0.14).toFixed(3)})`);
+      fireGrad.addColorStop(1, 'rgba(218, 66, 16, 0)');
+      ctx.fillStyle = fireGrad;
+      ctx.beginPath();
+      ctx.arc(hearthPos.x, hearthPos.y, fireRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (const e of this.embers) {
         e.prevNx = e.nx;
         e.prevNy = e.ny;
+        e.life += dt;
+        if (e.life >= e.maxLife) {
+          Object.assign(e, this.makeEmber(false));
+          e.prevNx = e.nx;
+          e.prevNy = e.ny;
+        }
+        const gustPush = wind * 0.022 * (e.life / e.maxLife + 0.35);
+        e.nx += (e.vx + gustPush + Math.sin(t * e.wobbleFreq + e.wobble) * 0.016) * dt;
+        e.ny += (e.vy + Math.cos(t * 2.4 + e.wobble) * 0.008) * dt;
+
+        const p = this.imgToScreen(e.nx, e.ny);
+        const prev = this.imgToScreen(e.prevNx, e.prevNy);
+        const lifeRatio = 1 - e.life / e.maxLife;
+        const pulse = 0.72 + 0.28 * Math.sin(t * 22 + e.wobble);
+        const a = Math.sin(lifeRatio * Math.PI) * (0.58 + hearthPower * 0.42) * pulse * stageVis;
+        if (a <= 0.02) continue;
+
+        const dx = p.x - prev.x;
+        const dy = p.y - prev.y;
+        ctx.strokeStyle = e.hot
+          ? `rgba(255, 222, 130, ${(a * 0.85).toFixed(3)})`
+          : `rgba(255, 138, 46, ${(a * 0.65).toFixed(3)})`;
+        ctx.lineWidth = e.size * 0.85;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x - dx * 2.4, p.y - dy * 2.4);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+
+        ctx.fillStyle = e.hot
+          ? `rgba(255, 248, 210, ${a.toFixed(3)})`
+          : `rgba(255, ${Math.floor(150 + lifeRatio * 90)}, 64, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, e.size * (0.55 + lifeRatio * 0.55), 0, Math.PI * 2);
+        ctx.fill();
       }
-      const gustPush = wind * 0.022 * (e.life / e.maxLife + 0.35);
-      e.nx += (e.vx + gustPush + Math.sin(t * e.wobbleFreq + e.wobble) * 0.016) * dt;
-      e.ny += (e.vy + Math.cos(t * 2.4 + e.wobble) * 0.008) * dt;
-
-      const p = this.imgToScreen(e.nx, e.ny);
-      const prev = this.imgToScreen(e.prevNx, e.prevNy);
-      const lifeRatio = 1 - e.life / e.maxLife;
-      const pulse = 0.72 + 0.28 * Math.sin(t * 22 + e.wobble);
-      const a = Math.sin(lifeRatio * Math.PI) * (0.58 + hearthPower * 0.42) * pulse;
-      if (a <= 0.02) continue;
-
-      // Crisp luminous spark trail
-      const dx = p.x - prev.x;
-      const dy = p.y - prev.y;
-      ctx.strokeStyle = e.hot
-        ? `rgba(255, 222, 130, ${(a * 0.85).toFixed(3)})`
-        : `rgba(255, 138, 46, ${(a * 0.65).toFixed(3)})`;
-      ctx.lineWidth = e.size * 0.85;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(p.x - dx * 2.4, p.y - dy * 2.4);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-
-      // Bright ember core
-      ctx.fillStyle = e.hot
-        ? `rgba(255, 248, 210, ${a.toFixed(3)})`
-        : `rgba(255, ${Math.floor(150 + lifeRatio * 90)}, 64, ${a.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, e.size * (0.55 + lifeRatio * 0.55), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.restore();
     }
-    ctx.restore();
 
-    // 7. Weather & Seasonal Particles (all driven by live alpine wind!)
+    // 7. Weather & Seasonal Particles (continuously alive across Home & all inner pages!)
     ctx.save();
+    const readingSoften = isSolidReading ? 0.66 : 1.0;
     for (const p of this.particles) {
       if (p.kind === 'rain') {
         const slant = 0.22 * wind;
@@ -597,8 +599,12 @@ export class ManorCanvasFX {
           p.y = -30;
           p.x = Math.random() * (this.width + 260) - 180;
         }
-        const rainColor = timePhase === 'night' || timePhase === 'dusk' ? '186, 214, 248' : '230, 242, 255';
-        ctx.strokeStyle = `rgba(${rainColor}, ${p.alpha})`;
+        const rainColor = isSolidReading && isLightTone
+          ? '108, 124, 142'
+          : timePhase === 'night' || timePhase === 'dusk'
+            ? '186, 214, 248'
+            : '230, 242, 255';
+        ctx.strokeStyle = `rgba(${rainColor}, ${(p.alpha * readingSoften).toFixed(3)})`;
         ctx.lineWidth = p.width;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -613,10 +619,12 @@ export class ManorCanvasFX {
         }
         if (p.x > this.width + 10) p.x = -10;
         if (p.x < -10) p.x = this.width + 10;
-        const nearHearth = p.x < this.width * 0.28 && p.y > this.height * 0.35;
-        ctx.fillStyle = nearHearth
-          ? `rgba(255, 224, 185, ${(p.alpha * 0.94).toFixed(3)})`
-          : `rgba(246, 251, 255, ${p.alpha.toFixed(3)})`;
+        const nearHearth = stageVis > 0.3 && p.x < this.width * 0.28 && p.y > this.height * 0.35;
+        ctx.fillStyle = isSolidReading && isLightTone
+          ? `rgba(148, 158, 172, ${(p.alpha * 0.56).toFixed(3)})`
+          : nearHearth
+            ? `rgba(255, 224, 185, ${(p.alpha * 0.94 * readingSoften).toFixed(3)})`
+            : `rgba(246, 251, 255, ${(p.alpha * readingSoften).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -632,7 +640,7 @@ export class ManorCanvasFX {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.hue;
-        ctx.globalAlpha = timePhase === 'night' ? 0.48 : 0.82;
+        ctx.globalAlpha = (timePhase === 'night' ? 0.48 : 0.78) * readingSoften;
         ctx.beginPath();
         ctx.ellipse(0, 0, p.size, p.size * 0.5, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -649,7 +657,7 @@ export class ManorCanvasFX {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
-        ctx.globalAlpha = timePhase === 'night' ? 0.56 : 0.88;
+        ctx.globalAlpha = (timePhase === 'night' ? 0.56 : 0.84) * readingSoften;
         ctx.beginPath();
         ctx.moveTo(0, -p.size);
         ctx.quadraticCurveTo(p.size * 0.82, 0, 0, p.size);
@@ -663,23 +671,25 @@ export class ManorCanvasFX {
         if (p.x < this.width * 0.14) p.x = this.width * 0.84;
         if (p.y < this.height * 0.30) p.y = this.height * 0.86;
         if (p.y > this.height * 0.88) p.y = this.height * 0.32;
-        const glow = 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * p.speed + p.phase), 2);
-        const g = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, p.r * 5.2);
-        g.addColorStop(0, `rgba(235, 255, 168, ${(glow * 0.96).toFixed(3)})`);
-        g.addColorStop(0.4, `rgba(186, 235, 92, ${(glow * 0.42).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(186, 235, 92, 0)');
+        const glow = 0.22 + 0.78 * Math.pow(0.5 + 0.5 * Math.sin(t * p.speed + p.phase), 2);
+        const glowRadius = p.r * 3.1;
+        const g = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, glowRadius);
+        g.addColorStop(0, `rgba(245, 242, 178, ${(glow * 0.78 * readingSoften).toFixed(3)})`);
+        g.addColorStop(0.42, `rgba(206, 224, 128, ${(glow * 0.26 * readingSoften).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(206, 224, 128, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 5.2, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === 'seed') {
-        // Wind-carried dandelion tuft
         p.x += (p.vx * wind + Math.sin(t * 2.1 + p.phase) * 10) * dt;
         p.y += (p.vy + Math.cos(t * 1.4 + p.phase) * 9) * dt;
         if (p.x > this.width + 16) p.x = -16;
         if (p.y < -16) p.y = this.height + 16;
         if (p.y > this.height + 16) p.y = -16;
-        ctx.strokeStyle = `rgba(255, 253, 240, ${(p.alpha * 0.9).toFixed(3)})`;
+        ctx.strokeStyle = isSolidReading && isLightTone
+          ? `rgba(148, 128, 98, ${(p.alpha * 0.65).toFixed(3)})`
+          : `rgba(255, 253, 240, ${(p.alpha * 0.85 * readingSoften).toFixed(3)})`;
         ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -695,7 +705,9 @@ export class ManorCanvasFX {
         if (p.x > this.width + 10) p.x = -10;
         if (p.y < -10) p.y = this.height + 10;
         if (p.y > this.height + 10) p.y = -10;
-        ctx.fillStyle = `rgba(255, 248, 224, ${p.alpha.toFixed(3)})`;
+        ctx.fillStyle = isSolidReading && isLightTone
+          ? `rgba(176, 138, 92, ${(p.alpha * 0.58).toFixed(3)})`
+          : `rgba(255, 248, 224, ${(p.alpha * readingSoften).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();

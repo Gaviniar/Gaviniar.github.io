@@ -56,17 +56,17 @@ export const TIME_PHASES = [
 ];
 
 export const SEASONS = [
-  { id: 'spring', label: '春', en: 'SPRING', desc: '繁花初绽 · 融雪新绿' },
-  { id: 'summer', label: '夏', en: 'SUMMER', desc: '翠谷晴岚 · 萤火清风' },
-  { id: 'autumn', label: '秋', en: 'AUTUMN', desc: '红叶金原 · 霜天明净' },
-  { id: 'winter', label: '冬', en: 'WINTER', desc: '素雪覆檐 · 围炉暖甲' }
+  { id: 'spring', label: '春', en: 'SPRING', desc: '3–5 月' },
+  { id: 'summer', label: '夏', en: 'SUMMER', desc: '6–8 月' },
+  { id: 'autumn', label: '秋', en: 'AUTUMN', desc: '9–11 月' },
+  { id: 'winter', label: '冬', en: 'WINTER', desc: '12–2 月' }
 ];
 
 export const WEATHERS = [
-  { id: 'clear', label: '晴', en: 'CLEAR', desc: '天光通透' },
-  { id: 'mist', label: '雾', en: 'MIST', desc: '山岚漫谷' },
-  { id: 'rain', label: '雨', en: 'RAIN', desc: '檐下听雨' },
-  { id: 'snow', label: '雪', en: 'SNOW', desc: '飞雪漫天' }
+  { id: 'clear', label: '晴', en: 'CLEAR', desc: '晴朗' },
+  { id: 'mist', label: '雾', en: 'MIST', desc: '薄雾' },
+  { id: 'rain', label: '雨', en: 'RAIN', desc: '小雨' },
+  { id: 'snow', label: '雪', en: 'SNOW', desc: '降雪' }
 ];
 
 export function getBeijingDateParts(date = new Date()) {

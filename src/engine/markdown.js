@@ -70,7 +70,7 @@ export function estimateWordCount(text = '') {
 export function estimateReadTime(text = '') {
   const count = estimateWordCount(text);
   const mins = Math.max(1, Math.ceil(count / 320));
-  return `${mins} MIN`;
+  return `${mins} 分钟阅读`;
 }
 
 export function parseMarkdown(markdown = '') {
@@ -129,13 +129,12 @@ export function parseMarkdown(markdown = '') {
       const rawHeading = headMatch[2].trim();
       if (level <= 2) {
         secCounter += 1;
-        const num = String(secCounter).padStart(2, '0');
+        const num = String(secCounter);
         const id = `sec-md-${secCounter}`;
-        toc.push({ id, num, label: rawHeading.replace(/[*`~]/g, '').slice(0, 26) });
+        toc.push({ id, num, label: rawHeading.replace(/[*`~]/g, '').slice(0, 40) });
         html.push(`
           <div class="sec-header md-sec-header" id="${id}">
-            <div class="sec-num">${num}</div>
-            <div><h2 class="sec-title">${renderInline(rawHeading)}</h2></div>
+            <h2 class="sec-title">${renderInline(rawHeading)}</h2>
           </div>
         `);
       } else if (level === 3) {
@@ -300,16 +299,31 @@ export function parseMarkdown(markdown = '') {
 
 export function renderMarkdownArticleShell(post) {
   const parsed = parseMarkdown(post.markdown || '');
+  const tags = post.tags || [];
+  const rawRead = String(post.readTime || '').trim();
+  const readLabel = /^\d+\s*MIN$/i.test(rawRead) ? rawRead.replace(/\s*MIN$/i, ' 分钟阅读') : rawRead;
   return `
     <header class="art-masthead" id="sec-overview">
-      <div class="art-kicker-row">
-        <span class="swiss-kicker">${escapeHtml(post.category || '文章')} // NO.${escapeHtml(post.index || '01')}</span>
-        <div class="art-tags">
-          ${(post.tags || []).map((t) => `<span class="swiss-tag">#${escapeHtml(t)}</span>`).join('')}
-        </div>
+      <div class="art-meta-line">
+        <time>${escapeHtml(post.date || '')}</time>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span class="art-meta-cat">${escapeHtml(post.category || '文章')}</span>
+        ${readLabel ? `<span class="meta-sep" aria-hidden="true">·</span><span>${escapeHtml(readLabel)}</span>` : ''}
       </div>
       <h1 class="art-h1">${escapeHtml(post.title || '未命名文章')}</h1>
       ${post.excerpt ? `<p class="art-lead">${escapeHtml(post.excerpt)}</p>` : ''}
+      ${
+        tags.length
+          ? `<div class="art-topics-line">
+              ${tags
+                .map(
+                  (t, i) =>
+                    `${i > 0 ? '<span class="meta-sep" aria-hidden="true">·</span>' : ''}<a class="art-topic-link" href="#/posts?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }
     </header>
     <div class="md-article-body">
       ${parsed.html || '<p class="art-p">暂无正文内容。</p>'}

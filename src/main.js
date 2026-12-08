@@ -21,6 +21,9 @@ const slotB = document.getElementById('manor-slot-b');
 
 const atmoPanel = document.getElementById('atmosphere-panel');
 const atmoToggle = document.getElementById('atmosphere-toggle');
+const whisperToggle = document.getElementById('wallpaper-atmo-whisper');
+const whisperClockEl = document.getElementById('whisper-clock');
+const whisperEnvEl = document.getElementById('whisper-env');
 const autoTimeBtn = document.getElementById('auto-time-btn');
 const timePillsEl = document.getElementById('time-pills');
 const seasonPillsEl = document.getElementById('season-pills');
@@ -57,7 +60,7 @@ function renderAtmosphereControls() {
     (s) => `
       <button type="button" class="atmo-pill" data-season-pick="${s.id}" title="${s.desc}">
         <span class="atmo-pill-main">${s.label}</span>
-        <span class="atmo-pill-sub">${s.en.slice(0, 3)}</span>
+        <span class="atmo-pill-sub">${s.desc.split(' · ')[0]}</span>
       </button>
     `
   ).join('');
@@ -66,7 +69,7 @@ function renderAtmosphereControls() {
     (w) => `
       <button type="button" class="atmo-pill" data-weather-pick="${w.id}" title="${w.desc}">
         <span class="atmo-pill-main">${w.label}</span>
-        <span class="atmo-pill-sub">${w.en}</span>
+        <span class="atmo-pill-sub">${w.desc}</span>
       </button>
     `
   ).join('');
@@ -88,40 +91,71 @@ function renderAtmosphereControls() {
 
   autoTimeBtn.addEventListener('click', () => atmosphere.enableAutoTime());
 
-  atmoToggle.addEventListener('click', () => {
-    const isHidden = atmoPanel.hasAttribute('hidden');
-    if (isHidden) {
+  const setAtmoOpen = (open) => {
+    if (open) {
       atmoPanel.removeAttribute('hidden');
       atmoToggle.setAttribute('aria-expanded', 'true');
+      whisperToggle?.setAttribute('aria-expanded', 'true');
+      document.body.classList.add('is-atmo-open');
     } else {
       atmoPanel.setAttribute('hidden', '');
       atmoToggle.setAttribute('aria-expanded', 'false');
+      whisperToggle?.setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('is-atmo-open');
     }
+  };
+
+  atmoToggle.addEventListener('click', () => {
+    setAtmoOpen(atmoPanel.hasAttribute('hidden'));
+  });
+
+  whisperToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setAtmoOpen(atmoPanel.hasAttribute('hidden'));
   });
 
   document.addEventListener('click', (e) => {
-    if (!atmoPanel.hasAttribute('hidden') && !e.target.closest('#glass-dock')) {
-      atmoPanel.setAttribute('hidden', '');
-      atmoToggle.setAttribute('aria-expanded', 'false');
+    if (
+      !atmoPanel.hasAttribute('hidden') &&
+      !e.target.closest('#glass-dock') &&
+      !e.target.closest('#wallpaper-atmo-whisper')
+    ) {
+      setAtmoOpen(false);
     }
   });
 
   const setZen = (enabled) => {
+    const rootStyle = document.documentElement.style;
     document.body.classList.toggle('is-zen', enabled);
     if (enabled) {
-      atmoPanel.setAttribute('hidden', '');
-      atmoToggle.setAttribute('aria-expanded', 'false');
+      setAtmoOpen(false);
       zenRestoreBar.removeAttribute('hidden');
+      rootStyle.setProperty('--stage-vis', '1');
+      rootStyle.setProperty('--stage-y', '0px');
+      rootStyle.setProperty('--ridge-y', '0px');
+      rootStyle.setProperty('--scroll-p', '0');
+      canvasFX?.setBackdropParallax(0, 1);
     } else {
       zenRestoreBar.setAttribute('hidden', '');
+      if (document.body.classList.contains('route-home')) {
+        window.dispatchEvent(new Event('scroll'));
+      } else {
+        rootStyle.setProperty('--stage-vis', '0');
+        rootStyle.setProperty('--scroll-p', '1');
+        canvasFX?.setBackdropParallax(0, 0);
+      }
     }
   };
 
   zenToggle.addEventListener('click', () => setZen(true));
   zenExitBtn.addEventListener('click', () => setZen(false));
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.body.classList.contains('is-zen')) {
-      setZen(false);
+    if (e.key === 'Escape') {
+      if (document.body.classList.contains('is-zen')) {
+        setZen(false);
+      } else if (!atmoPanel.hasAttribute('hidden')) {
+        setAtmoOpen(false);
+      }
     }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
       e.preventDefault();
@@ -133,9 +167,12 @@ function renderAtmosphereControls() {
 function syncAtmosphereHUD(snap) {
   clockEl.textContent = snap.clockShort;
   phaseLabelEl.textContent = snap.phaseMeta.label;
-  envLabelEl.textContent = `${snap.seasonMeta.label} / ${snap.weatherMeta.label}`;
+  envLabelEl.textContent = `${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
 
-  zenClockEl.textContent = `${snap.clockFull} CST`;
+  if (whisperClockEl) whisperClockEl.textContent = snap.clockShort;
+  if (whisperEnvEl) whisperEnvEl.textContent = `${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
+
+  zenClockEl.textContent = snap.clockFull;
   zenSceneDescEl.textContent = `${snap.phaseMeta.label} · ${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
 
   autoTimeBtn.classList.toggle('is-active', snap.autoTime);
@@ -148,52 +185,34 @@ function syncAtmosphereHUD(snap) {
   weatherPillsEl.querySelectorAll('[data-weather-pick]').forEach((el) => {
     el.classList.toggle('is-active', el.dataset.weatherPick === snap.weather);
   });
-
-  const homeClock = document.getElementById('home-live-clock');
-  const homeMeta = document.getElementById('home-live-meta');
-  const homeMood = document.getElementById('home-live-mood');
-  if (homeClock) homeClock.textContent = snap.clockFull;
-  if (homeMeta) {
-    homeMeta.textContent = `UTC+8 · ${snap.phaseMeta.label} (${snap.phaseMeta.en}) · ${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
-  }
-  if (homeMood) homeMood.textContent = snap.phaseMeta.mood;
 }
 
 /* ==========================================================================
-   LIQUID GLASS SPECULAR SHEEN CURSOR TRACKING
+   SHARED EDITORIAL COMPONENTS
    ========================================================================== */
-function attachGlassSpecularHover() {
-  document.querySelectorAll('.liquid-glass').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const rect = card.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 100;
-      const y = ((e.clientY - rect.top) / rect.height) * 100;
-      card.style.setProperty('--gx', `${x.toFixed(1)}%`);
-      card.style.setProperty('--gy', `${y.toFixed(1)}%`);
-    }, { passive: true });
-  });
+function formatReadTimeLabel(raw = '') {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  const m = str.match(/^(\d+)\s*MIN$/i);
+  return m ? `${m[1]} 分钟阅读` : str;
 }
 
-/* ==========================================================================
-   SHARED COMPONENTS
-   ========================================================================== */
-function renderAnnouncementBanner() {
+function renderAnnouncementBanner(extraClass = '') {
   const ann = SITE_CONFIG.announcement;
   if (!ann || !ann.enabled || !ann.text) return '';
   if (sessionStorage.getItem('gavins_ann_dismissed') === ann.text) return '';
-  const toneCls = ann.tone === 'warn' ? 'is-warn' : ann.tone === 'note' ? 'is-note' : 'is-tech';
   return `
-    <div class="liquid-glass site-announcement ${toneCls}" id="site-announcement">
-      <div class="announcement-main">
-        <span class="swiss-tag ${ann.tone === 'warn' ? 'swiss-tag-accent' : 'swiss-tag-tech'}">公告</span>
-        <span class="announcement-text">${ann.text}</span>
+    <div class="site-announcement-strip ${extraClass}" id="site-announcement">
+      <div class="home-ann-main">
+        <span class="home-ann-label">公告</span>
+        <span class="home-ann-text">${ann.text}</span>
         ${
           ann.href
-            ? `<a class="announcement-link" href="${ann.href}" ${ann.href.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>${ann.linkLabel || '查看详情 →'}</a>`
+            ? `<a class="home-ann-link" href="${ann.href}" ${ann.href.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>${ann.linkLabel || '查看详情 →'}</a>`
             : ''
         }
       </div>
-      <button type="button" class="announcement-close" id="btn-close-announcement" aria-label="关闭公告">×</button>
+      <button type="button" class="home-ann-close" id="btn-close-announcement" aria-label="关闭公告">×</button>
     </div>
   `;
 }
@@ -208,223 +227,57 @@ function bindAnnouncementClose() {
   });
 }
 
-function renderFooter() {
+function renderFooter(options = {}) {
+  const isHome = Boolean(options.isHome);
+  const primaryLinks = SITE_CONFIG.links || [];
   return `
-    <footer class="liquid-glass site-footer">
+    <footer class="site-colophon ${isHome ? 'reveal-block' : ''}">
       <span class="footer-secret-trigger" title="双击进入管理后台">© ${SITE_CONFIG.established} ${SITE_CONFIG.brandName} · ${SITE_CONFIG.bio}</span>
-      <span>LIQUID GLASS × SWISS GRID · ASIA/SHANGHAI (UTC+8)</span>
+      <div class="colophon-right">
+        ${primaryLinks
+          .map(
+            (l) => `
+          <a class="colophon-link" href="${l.href}" ${l.href.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+            ${l.href.startsWith('mailto:') ? l.href.replace(/^mailto:/, '') : l.label}
+          </a>
+        `
+          )
+          .join('')}
+        <span class="colophon-ornament" aria-hidden="true">·</span>
+        <button type="button" class="colophon-top-btn" data-scroll-top>回到顶部 ↑</button>
+      </div>
     </footer>
   `;
 }
 
-function renderPostCard(post) {
+function renderJournalEntry(post, idx = 0, animate = false) {
+  const readTime = formatReadTimeLabel(post.readTime);
   return `
-    <article class="post-feed-card" data-post-href="#/post/${post.slug}">
-      <div class="post-card-meta">
-        <div class="post-card-left-meta">
-          <span class="essay-num">NO.${post.index}</span>
-          <span class="swiss-tag ${post.category === '技术攻略' ? 'swiss-tag-tech' : ''}">${post.category}</span>
-          ${post.pinned ? '<span class="swiss-tag swiss-tag-accent">置顶</span>' : ''}
-        </div>
-        <span class="post-card-date">${post.date} · ${post.readTime}</span>
+    <article class="journal-entry ${animate ? 'reveal-block' : ''}" ${animate ? `style="--reveal-delay: ${Math.min(idx * 70, 280)}ms"` : ''} data-post-href="#/post/${post.slug}">
+      <div class="journal-meta">
+        <time class="journal-date">${post.date}</time>
+        <span class="journal-dot" aria-hidden="true">·</span>
+        <span class="journal-cat ${post.category === '技术攻略' ? 'is-tech' : ''}">${post.category}</span>
+        ${readTime ? `<span class="journal-dot" aria-hidden="true">·</span><span class="journal-readtime">${readTime}</span>` : ''}
+        ${post.pinned ? '<span class="journal-dot" aria-hidden="true">·</span><span class="journal-pinned">置顶</span>' : ''}
       </div>
-      <h3 class="post-card-title">
+      <h3 class="journal-title">
         <a href="#/post/${post.slug}">${post.title}</a>
       </h3>
-      <p class="post-card-excerpt">${post.excerpt}</p>
-      <div class="post-card-foot">
-        <div class="post-card-tags">
-          ${post.tags.map((t) => `<a class="mini-tag" href="#/posts?tag=${encodeURIComponent(t)}">#${t}</a>`).join('')}
+      <p class="journal-excerpt">${post.excerpt}</p>
+      <div class="journal-foot">
+        <div class="journal-topics">
+          ${post.tags
+            .map(
+              (t, i) =>
+                `${i > 0 ? '<span class="journal-topic-sep" aria-hidden="true">·</span>' : ''}<a class="journal-topic-link" href="#/posts?tag=${encodeURIComponent(t)}">${t}</a>`
+            )
+            .join('')}
         </div>
-        <a class="post-read-link" href="#/post/${post.slug}">阅读全文 →</a>
+        <a class="journal-read-more" href="#/post/${post.slug}">阅读全文 →</a>
       </div>
     </article>
   `;
-}
-
-/* ==========================================================================
-   01 / PERSONAL BLOG HOME VIEW
-   ========================================================================== */
-function renderHomeView() {
-  const snap = atmosphere.getSnapshot();
-  const tags = getAllTags();
-
-  appRoot.innerHTML = `
-    <div class="home-grid">
-      ${renderAnnouncementBanner()}
-      <!-- Personal Blog Masthead + Live Manor HUD -->
-      <section class="liquid-glass home-hero">
-        <div class="home-hero-top">
-          <span class="swiss-kicker">PERSONAL BLOG // ${SITE_CONFIG.brandName.toUpperCase()}</span>
-          <span class="home-coords">${SITE_CONFIG.coords}</span>
-        </div>
-
-        <div class="home-hero-body">
-          <div>
-            <h1 class="home-title">${SITE_CONFIG.brandName}</h1>
-            <p class="home-bio">${SITE_CONFIG.bio}</p>
-            <div class="home-meta-strip">
-              <div class="home-stat"><strong>${String(POSTS.length).padStart(2, '0')}</strong><span>已发布文章</span></div>
-              <div class="home-stat"><strong>${String(CATEGORIES.length - 1).padStart(2, '0')}</strong><span>主题栏目</span></div>
-              <div class="home-stat"><strong>${String(MICRO_NOTES.length).padStart(2, '0')}</strong><span>碎碎念</span></div>
-              ${
-                SITE_CONFIG.links.length
-                  ? `<div class="home-quick-links">
-                      ${SITE_CONFIG.links
-                        .map(
-                          (l) =>
-                            `<a class="quick-chip" href="${l.href}" ${l.href.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>${l.label}</a>`
-                        )
-                        .join('')}
-                    </div>`
-                  : ''
-              }
-            </div>
-          </div>
-
-          <aside class="home-side-status" aria-label="庄园实时气象">
-            <span class="swiss-mono status-eyebrow">MANOR LIVE TELEMETRY</span>
-            <div class="status-clock-big" id="home-live-clock">${snap.clockFull}</div>
-            <div class="status-meta-line" id="home-live-meta">
-              UTC+8 · ${snap.phaseMeta.label} (${snap.phaseMeta.en}) · ${snap.seasonMeta.label} · ${snap.weatherMeta.label}
-            </div>
-            <p class="status-mood" id="home-live-mood">${snap.phaseMeta.mood}</p>
-            <div class="status-actions">
-              <button type="button" class="status-action-btn" id="hero-open-atmo">调节季节与天气</button>
-              <button type="button" class="status-action-btn" id="hero-open-zen">纯粹赏景</button>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- Asymmetric 2-Column Personal Blog Body (8 cols Posts Feed + 4 cols Personal Sidebar) -->
-      <div class="blog-layout">
-        <!-- Main Column: Categorized Posts Feed -->
-        <section class="liquid-glass liquid-glass-elevated feed-panel">
-          <div class="feed-head">
-            <div>
-              <span class="swiss-kicker">RECENT WRITING // 最新文章与攻略</span>
-              <h2 class="panel-title" style="margin-top: 8px;">全部发布</h2>
-            </div>
-            <a class="view-all-link" href="#/posts">按关键词检索 →</a>
-          </div>
-
-          <div class="filter-bar" id="home-cat-bar" role="tablist" aria-label="按分类筛选">
-            ${CATEGORIES.map(
-              (cat, i) => `
-              <button type="button" class="filter-pill ${i === 0 ? 'is-active' : ''}" data-home-cat="${cat}">
-                ${cat}
-              </button>
-            `
-            ).join('')}
-          </div>
-
-          <div class="post-feed-list" id="home-post-list">
-            ${POSTS.map(renderPostCard).join('')}
-          </div>
-        </section>
-
-        <!-- Right Sidebar: Personal Blog Modules -->
-        <aside class="blog-sidebar">
-          <section class="liquid-glass sidebar-card">
-            <div class="sidebar-head">
-              <span class="swiss-kicker">NOW // 此刻在做</span>
-            </div>
-            ${
-              SITE_CONFIG.nowList.length
-                ? `<ul class="now-list">
-                    ${SITE_CONFIG.nowList
-                      .map(
-                        (item) => `
-                      <li>
-                        <span class="swiss-tag">${item.tag}</span>
-                        <span>${item.text}</span>
-                      </li>
-                    `
-                      )
-                      .join('')}
-                  </ul>`
-                : '<p class="mini-note-text" style="color: var(--ink-mute);">暂无内容</p>'
-            }
-          </section>
-
-          <section class="liquid-glass sidebar-card">
-            <div class="sidebar-head">
-              <span class="swiss-kicker">FIELD NOTES // 碎碎念</span>
-              <a class="sidebar-more" href="#/notes">全部 →</a>
-            </div>
-            ${
-              MICRO_NOTES.length
-                ? `<div class="mini-notes-list">
-                    ${MICRO_NOTES.slice(0, 2)
-                      .map(
-                        (n) => `
-                      <div class="mini-note-item">
-                        <div class="mini-note-meta">${n.date} · ${n.phase} · ${n.mood}</div>
-                        <p class="mini-note-text">${n.content}</p>
-                      </div>
-                    `
-                      )
-                      .join('')}
-                  </div>`
-                : '<p class="mini-note-text" style="color: var(--ink-mute);">暂无内容，待日后随手落笔。</p>'
-            }
-          </section>
-
-          <section class="liquid-glass sidebar-card">
-            <div class="sidebar-head">
-              <span class="swiss-kicker">INDEX // 标签索引</span>
-              <span class="swiss-mono sidebar-meta">${tags.length} TAGS</span>
-            </div>
-            <div class="tag-matrix">
-              ${tags
-                .map(
-                  (t) => `
-                <a class="tag-chip" href="#/posts?tag=${encodeURIComponent(t.name)}">
-                  <span>#${t.name}</span>
-                  <span class="tag-count">${t.count}</span>
-                </a>
-              `
-                )
-                .join('')}
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      ${renderFooter()}
-    </div>
-  `;
-
-  // Wire home quick atmosphere / zen buttons
-  document.getElementById('hero-open-atmo')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    atmoPanel.removeAttribute('hidden');
-    atmoToggle.setAttribute('aria-expanded', 'true');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-  document.getElementById('hero-open-zen')?.addEventListener('click', () => {
-    zenToggle.click();
-  });
-
-  // Wire home category filter pills
-  const catBar = document.getElementById('home-cat-bar');
-  const postList = document.getElementById('home-post-list');
-  catBar?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-home-cat]');
-    if (!btn) return;
-    const selected = btn.dataset.homeCat;
-    catBar.querySelectorAll('[data-home-cat]').forEach((el) => {
-      el.classList.toggle('is-active', el === btn);
-    });
-    const filtered = selected === '全部' ? POSTS : POSTS.filter((p) => p.category === selected);
-    postList.innerHTML = filtered.length
-      ? filtered.map(renderPostCard).join('')
-      : '<p class="empty-state">该栏目暂未发布文章。</p>';
-    bindPostCardClicks();
-  });
-
-  bindPostCardClicks();
 }
 
 function bindPostCardClicks() {
@@ -436,8 +289,260 @@ function bindPostCardClicks() {
   });
 }
 
+function bindScrollTopButtons() {
+  appRoot.querySelectorAll('[data-scroll-top]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+}
+
 /* ==========================================================================
-   02 / FULL POSTS DIRECTORY (SEARCH + CATEGORY + TAG FILTERS)
+   01 / PERSONAL BLOG HOME VIEW — FIREWATCH PARALLAX → CENTERED LITERARY FOLIO
+   ========================================================================== */
+function renderHomeNowRibbon() {
+  const list = SITE_CONFIG.nowList || [];
+  if (!list.length) return '';
+  return `
+    <section class="home-now-ribbon reveal-block" aria-label="近况">
+      <span class="folio-label">近况</span>
+      <div class="now-ribbon-items">
+        ${list
+          .map(
+            (item, idx) => `
+          ${idx > 0 ? '<span class="journal-dot" aria-hidden="true">·</span>' : ''}
+          <span class="now-ribbon-entry">
+            ${item.tag ? `<span class="now-ribbon-tag">${item.tag}</span>` : ''}
+            <span>${item.text}</span>
+          </span>
+        `
+          )
+          .join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderHomeView() {
+  const tags = getAllTags();
+
+  appRoot.innerHTML = `
+    <!-- Act I: Pure Dynamic Wallpaper Opening (Fixed particles + 0.35x Backdrop + 0.60x Floating Title + 1.05x Ridge Curtain) -->
+    <section class="wallpaper-hero" id="wallpaper-hero" aria-label="博客封面">
+      <div class="wallpaper-masthead-track">
+        <div class="wallpaper-masthead">
+          <h1 class="wallpaper-title">${SITE_CONFIG.brandName}</h1>
+          <p class="wallpaper-bio">${SITE_CONFIG.bio}</p>
+        </div>
+
+        <button type="button" class="wallpaper-scroll-cue" id="wallpaper-scroll-cue" aria-label="向下滚动浏览博客">
+          <span class="scroll-cue-label">向下浏览</span>
+          <span class="scroll-cue-line" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Act II: Centered Literary Journal Flow (~800px wide, expansive margins for drifting particles) -->
+    <div class="home-canvas-band" id="home-stage">
+      <div class="home-folio-container">
+        ${renderAnnouncementBanner('reveal-block')}
+        ${renderHomeNowRibbon()}
+
+        <!-- Main Writing Flow -->
+        <section class="journal-main" aria-label="近期文章">
+          <div class="journal-head reveal-block">
+            <div class="journal-head-title-wrap">
+              <h2 class="journal-heading">近期文章</h2>
+            </div>
+            <div class="journal-head-actions">
+              <div class="journal-filters" id="home-cat-bar" role="tablist" aria-label="按分类筛选">
+                ${CATEGORIES.map(
+                  (cat, i) => `
+                  <button type="button" class="journal-filter-btn ${i === 0 ? 'is-active' : ''}" data-home-cat="${cat}">
+                    ${cat}
+                  </button>
+                `
+                ).join('')}
+              </div>
+              <a class="journal-archive-link" href="#/posts">全部文章 →</a>
+            </div>
+          </div>
+
+          <div class="journal-list" id="home-post-list">
+            ${POSTS.map((p, i) => renderJournalEntry(p, i, true)).join('')}
+          </div>
+        </section>
+
+        <!-- Quiet Bottom Shelf: Micro-Notes & Topics Index (Unboxed, Feather-Light) -->
+        <div class="home-bottom-shelf">
+          <section class="shelf-notes reveal-block" style="--reveal-delay: 80ms" aria-label="动态">
+            <div class="shelf-head">
+              <h3 class="shelf-title">动态</h3>
+              <a class="aside-more" href="#/notes">全部 →</a>
+            </div>
+            ${
+              MICRO_NOTES.length
+                ? `<div class="shelf-notes-list">
+                    ${MICRO_NOTES.slice(0, 3)
+                      .map(
+                        (n) => `
+                      <article class="shelf-note-row">
+                        <div class="aside-note-meta">${n.date} · ${n.phase}${n.mood ? ` · ${n.mood}` : ''}</div>
+                        <p class="shelf-note-text">${n.content}</p>
+                      </article>
+                    `
+                      )
+                      .join('')}
+                  </div>`
+                : '<p class="aside-empty">暂无动态。</p>'
+            }
+          </section>
+
+          <section class="shelf-topics reveal-block" style="--reveal-delay: 140ms" aria-label="话题索引">
+            <span class="shelf-topics-label">话题</span>
+            <div class="aside-topics-flow">
+              ${tags
+                .map(
+                  (t, i) => `
+                ${i > 0 ? '<span class="journal-dot" aria-hidden="true">·</span>' : ''}
+                <a class="aside-topic-item" href="#/posts?tag=${encodeURIComponent(t.name)}">
+                  <span>${t.name}</span>
+                  <span class="aside-topic-num">${t.count}</span>
+                </a>
+              `
+                )
+                .join('')}
+            </div>
+          </section>
+        </div>
+
+        ${renderFooter({ isHome: true })}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('wallpaper-scroll-cue')?.addEventListener('click', () => {
+    const stageEl = document.getElementById('home-stage');
+    if (stageEl) {
+      const targetTop = Math.max(0, stageEl.getBoundingClientRect().top + window.scrollY - 64);
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+    }
+  });
+
+  const catBar = document.getElementById('home-cat-bar');
+  const postList = document.getElementById('home-post-list');
+  catBar?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-home-cat]');
+    if (!btn) return;
+    const selected = btn.dataset.homeCat;
+    catBar.querySelectorAll('[data-home-cat]').forEach((el) => {
+      el.classList.toggle('is-active', el === btn);
+    });
+    const filtered = selected === '全部' ? POSTS : POSTS.filter((p) => p.category === selected);
+    postList.innerHTML = filtered.length
+      ? filtered.map((p, i) => renderJournalEntry(p, i, false)).join('')
+      : '<p class="aside-empty" style="padding: 28px 0;">该栏目暂未发布文章。</p>';
+    bindPostCardClicks();
+  });
+
+  bindPostCardClicks();
+  return setupHomeScrollChoreography();
+}
+
+/* ==========================================================================
+   FIREWATCH 60FPS MULTI-LAYER PARALLAX ENGINE (HOME ROUTE)
+   - Fixed Layer (0.00x): 60fps weather particles & post-hero top header
+   - Slow Layer  (0.35x): 12-scene manor painting + subtle depth softening
+   - Mid Layer   (0.60x): Floating serif masthead ("Gavin's Blog" + poetic verse)
+   - Front Layer (1.00x): SVG alpine ridge & pine silhouette rising into warm paper-grain canvas + centered journal
+   ========================================================================== */
+function setupHomeScrollChoreography() {
+  const rootStyle = document.documentElement.style;
+  let rafPending = false;
+
+  const revealBlocks = () => Array.from(appRoot.querySelectorAll('.reveal-block'));
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && window.scrollY > 40) {
+          entry.target.classList.add('is-revealed');
+        }
+      }
+    },
+    { threshold: 0.06, rootMargin: '0px 0px -5% 0px' }
+  );
+
+  revealBlocks().forEach((el) => observer.observe(el));
+
+  const applyScrollFrame = () => {
+    rafPending = false;
+    const vh = Math.max(520, window.innerHeight);
+    const y = Math.max(0, window.scrollY);
+    const isZen = document.body.classList.contains('is-zen');
+
+    // Normalized scroll progress across opening landscape (0 -> 1 over ~88% vh)
+    const scrollP = Math.min(1, y / (vh * 0.88));
+    // Slow parallax layer (0.35x upward drift of the manor painting)
+    const stageDriftY = isZen ? 0 : -(y * 0.35);
+    // Mid-speed floating layer (0.60x upward drift of title & poetic verse)
+    const mastheadDriftY = -(y * 0.60);
+    // Foreground ridge curtain rises smoothly at 1.05x scroll speed, clamping once it covers the viewport
+    const ridgeDriftY = isZen ? 0 : Math.max(-(vh * 1.24), -(y * 1.05));
+    // Once the ridge curtain has swept past the top of the screen, gently fade out painting & hearth FX
+    const rawVis = 1 - Math.max(0, y - vh * 0.68) / (vh * 0.36);
+    const backdropVis = isZen ? 1 : Math.max(0, Math.min(1, rawVis));
+    // Top minimal navigation gently fades in once ridge enters upper third
+    const navP = Math.min(1, Math.max(0, (y - vh * 0.48) / (vh * 0.26)));
+    // Title fades gracefully as it floats upwards
+    const heroP = Math.max(0, 1 - y / (vh * 0.52));
+    // Top-right whisper trigger hands off smoothly to top nav
+    const whisperP = Math.max(0, 1 - y / (vh * 0.32));
+
+    rootStyle.setProperty('--scroll-p', scrollP.toFixed(4));
+    rootStyle.setProperty('--stage-y', `${stageDriftY.toFixed(1)}px`);
+    rootStyle.setProperty('--masthead-y', `${mastheadDriftY.toFixed(1)}px`);
+    rootStyle.setProperty('--ridge-y', `${ridgeDriftY.toFixed(1)}px`);
+    rootStyle.setProperty('--stage-vis', backdropVis.toFixed(4));
+    rootStyle.setProperty('--nav-p', navP.toFixed(4));
+    rootStyle.setProperty('--hero-p', heroP.toFixed(4));
+    rootStyle.setProperty('--whisper-p', whisperP.toFixed(4));
+
+    canvasFX?.setBackdropParallax(stageDriftY, backdropVis);
+    document.body.classList.toggle('home-scrolled', navP > 0.14);
+
+    if (y < 24) {
+      revealBlocks().forEach((el) => el.classList.remove('is-revealed'));
+    } else if (y > vh * 0.32) {
+      revealBlocks().forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.94) {
+          el.classList.add('is-revealed');
+        }
+      });
+    }
+  };
+
+  const onScroll = () => {
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(applyScrollFrame);
+    }
+  };
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  applyScrollFrame();
+
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('resize', onScroll);
+  };
+}
+
+/* ==========================================================================
+   02 / FULL POSTS DIRECTORY (SOLID ATMOSPHERIC FOLIO)
    ========================================================================== */
 function renderPostsDirectoryView(initialTag = '') {
   const tags = getAllTags();
@@ -446,40 +551,44 @@ function renderPostsDirectoryView(initialTag = '') {
   let query = '';
 
   appRoot.innerHTML = `
-    <section class="liquid-glass liquid-glass-elevated directory-panel">
-      <div class="directory-header">
+    <div class="inner-page-shell inner-page-narrow">
+      ${renderAnnouncementBanner()}
+      <header class="page-folio-head">
         <div>
-          <span class="swiss-kicker">ESSAYS &amp; GUIDES // 文章归档与检索</span>
-          <h1 class="art-h1" style="margin: 10px 0 0; font-size: var(--fs-2xl);">全部文章与攻略</h1>
+          <span class="folio-label">文章归档</span>
+          <h1 class="page-folio-title">全部文章</h1>
         </div>
         <div class="search-wrap">
-          <input type="search" id="post-search-input" class="swiss-search" placeholder="搜索标题、关键词或标签…" autocomplete="off" />
+          <input type="search" id="post-search-input" class="folio-search" placeholder="搜索标题、关键词或话题…" autocomplete="off" />
         </div>
-      </div>
+      </header>
 
-      <div class="filter-bar" id="dir-cat-bar">
-        ${CATEGORIES.map(
-          (c, i) => `<button type="button" class="filter-pill ${i === 0 ? 'is-active' : ''}" data-dir-cat="${c}">${c}</button>`
-        ).join('')}
-      </div>
+      <div class="directory-controls">
+        <div class="journal-filters" id="dir-cat-bar">
+          ${CATEGORIES.map(
+            (c, i) => `<button type="button" class="journal-filter-btn ${i === 0 ? 'is-active' : ''}" data-dir-cat="${c}">${c}</button>`
+          ).join('')}
+        </div>
 
-      <div class="tag-filter-row" id="dir-tag-bar">
-        <button type="button" class="mini-tag-btn ${!activeTag ? 'is-active' : ''}" data-dir-tag="">全部标签</button>
-        ${tags
-          .map(
-            (t) => `
-          <button type="button" class="mini-tag-btn ${activeTag === t.name ? 'is-active' : ''}" data-dir-tag="${t.name}">
-            #${t.name} (${t.count})
-          </button>
-        `
-          )
-          .join('')}
+        <div class="directory-topics-row" id="dir-tag-bar">
+          <button type="button" class="topic-filter-btn ${!activeTag ? 'is-active' : ''}" data-dir-tag="">全部话题</button>
+          ${tags
+            .map(
+              (t) => `
+            <button type="button" class="topic-filter-btn ${activeTag === t.name ? 'is-active' : ''}" data-dir-tag="${t.name}">
+              ${t.name} <span class="aside-topic-num">${t.count}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
       </div>
 
       <div class="dir-count-line" id="dir-count-line"></div>
-      <div class="post-feed-list" id="dir-post-list"></div>
-    </section>
-    ${renderFooter()}
+      <div class="journal-list" id="dir-post-list"></div>
+
+      ${renderFooter()}
+    </div>
   `;
 
   const searchInput = document.getElementById('post-search-input');
@@ -502,10 +611,10 @@ function renderPostsDirectoryView(initialTag = '') {
       return catOk && tagOk && qOk;
     });
 
-    countEl.textContent = `MATCHING ${String(matched.length).padStart(2, '0')} / ${String(POSTS.length).padStart(2, '0')} ENTRIES${activeTag ? ` · TAG: #${activeTag}` : ''}`;
+    countEl.textContent = `共收录 ${matched.length} 篇文章${activeTag ? ` · 话题「${activeTag}」` : ''}`;
     listEl.innerHTML = matched.length
-      ? matched.map(renderPostCard).join('')
-      : '<p class="empty-state">没有找到匹配的文章，试试更换关键词或清空标签筛选。</p>';
+      ? matched.map((p, i) => renderJournalEntry(p, i, false)).join('')
+      : '<p class="empty-state">没有找到匹配的文章，试试更换关键词或清空话题筛选。</p>';
     bindPostCardClicks();
   };
 
@@ -534,140 +643,135 @@ function renderPostsDirectoryView(initialTag = '') {
 }
 
 /* ==========================================================================
-   03 / MICRO-NOTES (碎碎念 / 庄园时间轴)
+   03 / MICRO-NOTES (动态时间线)
    ========================================================================== */
 function renderNotesView() {
   appRoot.innerHTML = `
-    <section class="liquid-glass liquid-glass-elevated directory-panel">
-      <div class="panel-head">
+    <div class="inner-page-shell inner-page-narrow">
+      <header class="page-folio-head">
         <div>
-          <span class="swiss-kicker">FIELD NOTES // 庄园碎碎念</span>
-          <h1 class="art-h1" style="margin: 10px 0 0; font-size: var(--fs-2xl);">随手记下的片刻与灵感</h1>
+          <span class="folio-label">时间线</span>
+          <h1 class="page-folio-title">动态</h1>
         </div>
-        <span class="swiss-mono" style="font-size: var(--fs-xs); color: var(--ink-mute);">${MICRO_NOTES.length} NOTES</span>
-      </div>
+        <span class="folio-meta">共 ${MICRO_NOTES.length} 条</span>
+      </header>
 
       <div class="notes-timeline">
         ${
           MICRO_NOTES.length
             ? MICRO_NOTES.map(
-                (n, idx) => `
+                (n) => `
                 <article class="note-entry">
                   <div class="note-stamp">
-                    <span class="essay-num">${String(MICRO_NOTES.length - idx).padStart(2, '0')}</span>
-                    <div>
-                      <div class="note-date">${n.date}</div>
-                      <div class="note-sub">${n.time} · ${n.phase}</div>
-                    </div>
-                    <span class="swiss-tag">${n.mood}</span>
+                    <time class="note-date">${n.date}</time>
+                    <span class="journal-dot" aria-hidden="true">·</span>
+                    <span class="note-sub">${n.time} · ${n.phase}</span>
+                    ${n.mood ? `<span class="journal-dot" aria-hidden="true">·</span><span class="note-mood">${n.mood}</span>` : ''}
                   </div>
                   <p class="note-body">${n.content}</p>
                 </article>
               `
               ).join('')
-            : '<p class="empty-state">暂未发布碎碎念。</p>'
+            : '<p class="empty-state">还没有发布动态。</p>'
         }
       </div>
-    </section>
-    ${renderFooter()}
+
+      ${renderFooter()}
+    </div>
   `;
 }
 
 /* ==========================================================================
-   04 / ARTICLE READER VIEW (WITH PREV / NEXT BLOG NAVIGATION)
+   04 / ARTICLE READER VIEW (STICKY TOC + SERENE SOLID FOLIO)
    ========================================================================== */
 function renderArticleView(slug) {
   const post = getPostBySlug(slug);
   const idx = POSTS.findIndex((p) => p.slug === post.slug);
   const prevPost = idx > 0 ? POSTS[idx - 1] : null;
   const nextPost = idx < POSTS.length - 1 ? POSTS[idx + 1] : null;
-  const currentDensity = document.documentElement.dataset.readingGlass || 'balanced';
+  const readTime = formatReadTimeLabel(post.readTime);
 
   appRoot.innerHTML = `
-    <div class="article-shell">
-      <!-- Sticky Swiss TOC & Reading Controls Rail -->
-      <aside class="liquid-glass article-rail" aria-label="文章章节索引">
-        <a href="#/posts" class="rail-back">← RETURN / 全部文章</a>
+    <div class="inner-page-shell">
+      <div class="article-shell">
+        <!-- Sticky Quiet Editorial TOC Rail -->
+        <aside class="article-rail" aria-label="文章章节索引">
+          <a href="#/posts" class="rail-back">← 返回全部文章</a>
 
-        <div class="rail-progress-wrap">
-          <div class="rail-progress-meta">
-            <span>READING PROGRESS</span>
-            <span id="read-progress-pct">0%</span>
+          <div class="rail-progress-wrap">
+            <div class="rail-progress-meta">
+              <span>阅读进度</span>
+              <span id="read-progress-pct">0%</span>
+            </div>
+            <div class="rail-progress-track">
+              <div class="rail-progress-bar" id="read-progress-bar"></div>
+            </div>
           </div>
-          <div class="rail-progress-track">
-            <div class="rail-progress-bar" id="read-progress-bar"></div>
+
+          <ul class="toc-list" id="toc-list">
+            ${post.toc
+              .map(
+                (item, i) => `
+              <li>
+                <a class="toc-link ${i === 0 ? 'is-active' : ''}" href="#${item.id}" data-toc-id="${item.id}">
+                  <span class="toc-idx">${item.num}</span>
+                  <span>${item.label}</span>
+                </a>
+              </li>
+            `
+              )
+              .join('')}
+          </ul>
+
+          <div class="rail-divider"></div>
+
+          <div class="rail-meta-grid">
+            <div class="rail-meta-row"><span>分类</span><span class="rail-meta-val">${post.category}</span></div>
+            <div class="rail-meta-row"><span>发布</span><span class="rail-meta-val">${post.date}</span></div>
+            <div class="rail-meta-row"><span>阅读</span><span class="rail-meta-val">${readTime}</span></div>
           </div>
-        </div>
+        </aside>
 
-        <ul class="toc-list" id="toc-list">
-          ${post.toc
-            .map(
-              (item, i) => `
-            <li>
-              <a class="toc-link ${i === 0 ? 'is-active' : ''}" href="#${item.id}" data-toc-id="${item.id}">
-                <span class="toc-idx">${item.num}</span>
-                <span>${item.label}</span>
-              </a>
-            </li>
-          `
-            )
-            .join('')}
-        </ul>
+        <!-- Clean Solid Editorial Reading Sheet -->
+        <article class="article-paper">
+          ${post.renderContent()}
 
-        <div class="rail-divider"></div>
+          <!-- Reader Likes Widget -->
+          <div id="article-like-mount"></div>
 
-        <button type="button" class="glass-density-toggle" id="glass-density-btn">
-          <span>玻璃通透度</span>
-          <span class="swiss-mono" id="glass-density-label" style="color: var(--accent);">
-            ${currentDensity === 'solid' ? '专注深磨砂' : '标准透光'}
-          </span>
-        </button>
+          <!-- Prev / Next Article Navigation -->
+          <nav class="article-pager" aria-label="上下篇导航">
+            ${
+              prevPost
+                ? `<a class="pager-link" href="#/post/${prevPost.slug}">
+                    <span class="pager-kicker">← 上一篇 · ${prevPost.category}</span>
+                    <span class="pager-title">${prevPost.shortTitle}</span>
+                  </a>`
+                : `<a class="pager-link" href="#/posts">
+                    <span class="pager-kicker">← 文章归档</span>
+                    <span class="pager-title">返回全部文章</span>
+                  </a>`
+            }
+            ${
+              nextPost
+                ? `<a class="pager-link is-right" href="#/post/${nextPost.slug}">
+                    <span class="pager-kicker">下一篇 · ${nextPost.category} →</span>
+                    <span class="pager-title">${nextPost.shortTitle}</span>
+                  </a>`
+                : `<a class="pager-link is-right" href="#/">
+                    <span class="pager-kicker">返回首页 →</span>
+                    <span class="pager-title">回到博客首页</span>
+                  </a>`
+            }
+          </nav>
 
-        <div class="rail-meta-grid">
-          <div class="rail-meta-row"><span>CATEGORY</span><span class="rail-meta-val">${post.category}</span></div>
-          <div class="rail-meta-row"><span>PUBLISHED</span><span class="rail-meta-val">${post.date}</span></div>
-          <div class="rail-meta-row"><span>DURATION</span><span class="rail-meta-val">${post.readTime}</span></div>
-        </div>
-      </aside>
+          <!-- Article Comments Widget -->
+          <div id="article-comments-mount"></div>
+        </article>
+      </div>
 
-      <!-- Elevated Liquid Glass Swiss Monograph Paper -->
-      <article class="liquid-glass liquid-glass-elevated article-paper">
-        ${post.renderContent()}
-
-        <!-- Reader Likes Widget -->
-        <div id="article-like-mount"></div>
-
-        <!-- Prev / Next Article Navigation -->
-        <nav class="article-pager" aria-label="上下篇导航">
-          ${
-            prevPost
-              ? `<a class="pager-link" href="#/post/${prevPost.slug}">
-                  <span class="pager-kicker">← PREV · ${prevPost.category}</span>
-                  <span class="pager-title">${prevPost.shortTitle}</span>
-                </a>`
-              : `<a class="pager-link" href="#/posts">
-                  <span class="pager-kicker">← ARCHIVE</span>
-                  <span class="pager-title">返回全部文章目录</span>
-                </a>`
-          }
-          ${
-            nextPost
-              ? `<a class="pager-link is-right" href="#/post/${nextPost.slug}">
-                  <span class="pager-kicker">NEXT · ${nextPost.category} →</span>
-                  <span class="pager-title">${nextPost.shortTitle}</span>
-                </a>`
-              : `<a class="pager-link is-right" href="#/">
-                  <span class="pager-kicker">HOME →</span>
-                  <span class="pager-title">回到博客首页</span>
-                </a>`
-          }
-        </nav>
-
-        <!-- Article Comments Widget -->
-        <div id="article-comments-mount"></div>
-      </article>
+      ${renderFooter()}
     </div>
-    ${renderFooter()}
   `;
 
   setupArticleInteractions(post);
@@ -675,8 +779,8 @@ function renderArticleView(slug) {
   mountCommentsWidget(document.getElementById('article-comments-mount'), {
     target: `post:${post.slug}`,
     title: '文章评论',
-    subtitle: '欢迎就本文内容提问、纠错或分享你的实践经验。',
-    kicker: 'ARTICLE COMMENTS // 文章讨论'
+    subtitle: '欢迎就本文内容提问、纠错或分享你的经验。',
+    kicker: '评论'
   });
 }
 
@@ -707,19 +811,10 @@ function setupArticleInteractions(post) {
     });
   });
 
-  const densityBtn = document.getElementById('glass-density-btn');
-  const densityLabel = document.getElementById('glass-density-label');
-  densityBtn?.addEventListener('click', () => {
-    const next = document.documentElement.dataset.readingGlass === 'solid' ? 'balanced' : 'solid';
-    document.documentElement.dataset.readingGlass = next;
-    densityLabel.textContent = next === 'solid' ? '专注深磨砂' : '标准透光';
-  });
-
   const progressBar = document.getElementById('read-progress-bar');
   const progressPct = document.getElementById('read-progress-pct');
   const sections = post.toc.map((t) => document.getElementById(t.id)).filter(Boolean);
 
-  // Reading depth & active dwell time tracker
   let maxScrollPct = 0;
   let activeDwellMs = 0;
   let visibleSince = document.hidden ? null : Date.now();
@@ -762,7 +857,7 @@ function setupArticleInteractions(post) {
       activeId = sections[sections.length - 1].id;
     } else {
       for (const sec of sections) {
-        if (sec.getBoundingClientRect().top <= 240) {
+        if (sec.getBoundingClientRect().top <= 220) {
           activeId = sec.id;
         }
       }
@@ -788,91 +883,88 @@ function setupArticleInteractions(post) {
 }
 
 /* ==========================================================================
-   05 / ABOUT, SOCIAL LINKS, FRIEND LINKS & GUESTBOOK VIEW
+   05 / ABOUT, CONTACT, FRIEND LINKS & GUESTBOOK VIEW
    ========================================================================== */
 function renderAboutView() {
   const links = SITE_CONFIG.links || [];
   const friends = SITE_CONFIG.friendLinks || [];
 
   appRoot.innerHTML = `
-    <div class="about-stack">
-      <section class="liquid-glass liquid-glass-elevated about-card">
-        <span class="swiss-kicker">ABOUT // ${SITE_CONFIG.brandName.toUpperCase()}</span>
-        <h1 class="art-h1" style="margin-top: 14px;">${SITE_CONFIG.brandName}</h1>
-        <p class="art-lead" style="margin-top: 12px;">${SITE_CONFIG.bio}</p>
-
-        <div class="about-grid-2">
-          <div class="swiss-card">
-            <div class="swiss-card-head">
-              <h2 class="swiss-card-title">SITE SPECIFICATION</h2>
-              <span class="swiss-card-code">UTC+8</span>
-            </div>
-            <div class="rail-meta-grid" style="margin-top: 0;">
-              <div class="rail-meta-row"><span>BLOG</span><span class="rail-meta-val">${SITE_CONFIG.brandName}</span></div>
-              <div class="rail-meta-row"><span>TIMEZONE</span><span class="rail-meta-val">Asia/Shanghai (UTC+8)</span></div>
-              <div class="rail-meta-row"><span>TIME PHASES</span><span class="rail-meta-val">6 (日出→深夜)</span></div>
-              <div class="rail-meta-row"><span>SEASONS × WEATHER</span><span class="rail-meta-val">春夏秋冬 × 晴雾雨雪</span></div>
-            </div>
-          </div>
-
-          <div class="swiss-card">
-            <div class="swiss-card-head">
-              <h2 class="swiss-card-title">联系与社交链接</h2>
-              <span class="swiss-card-code">CONTACT</span>
-            </div>
-            ${
-              links.length
-                ? `<div class="about-links-list">
-                    ${links
-                      .map(
-                        (l) => `
-                      <a class="about-link-row" href="${l.href}" ${l.href.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>
-                        <strong>${l.label}</strong>
-                        <span class="swiss-mono">${l.href.replace(/^mailto:/, '')}</span>
-                      </a>
-                    `
-                      )
-                      .join('')}
-                  </div>`
-                : '<p class="mini-note-text" style="color: var(--ink-mute);">暂无公开联系方式。</p>'
-            }
-          </div>
+    <div class="inner-page-shell inner-page-narrow">
+      <header class="page-folio-head">
+        <div>
+          <span class="folio-label">关于</span>
+          <h1 class="page-folio-title is-brand">${SITE_CONFIG.brandName}</h1>
+          <p class="page-folio-sub">${SITE_CONFIG.bio}</p>
         </div>
+      </header>
 
-        ${
-          friends.length
-            ? `<div style="margin-top: 26px;">
-                <span class="swiss-kicker">FRIEND LINKS // 友情链接</span>
-                <div class="friend-links-grid">
-                  ${friends
+      <div class="about-folio-grid">
+        <section class="about-folio-col">
+          <h2 class="aside-title">站点信息</h2>
+          <div class="rail-meta-grid">
+            <div class="rail-meta-row"><span>站点名称</span><span class="rail-meta-val">${SITE_CONFIG.brandName}</span></div>
+            <div class="rail-meta-row"><span>时区</span><span class="rail-meta-val">北京时间 (UTC+8)</span></div>
+            <div class="rail-meta-row"><span>昼夜切换</span><span class="rail-meta-val">按北京时间自动同步</span></div>
+            <div class="rail-meta-row"><span>背景主题</span><span class="rail-meta-val">支持四季与天气切换</span></div>
+          </div>
+        </section>
+
+        <section class="about-folio-col">
+          <h2 class="aside-title">联系方式</h2>
+          ${
+            links.length
+              ? `<div class="about-links-list">
+                  ${links
                     .map(
-                      (f) => `
-                    <a class="swiss-card friend-card" href="${f.href}" target="_blank" rel="noopener noreferrer">
-                      <div class="swiss-card-head" style="margin-bottom: 6px; padding-bottom: 8px;">
-                        <strong class="swiss-card-title" style="font-size: var(--fs-base);">${f.name}</strong>
-                        <span class="swiss-card-code">↗</span>
-                      </div>
-                      <p class="mini-note-text" style="color: var(--ink-mute); margin: 0;">${f.desc || f.href}</p>
+                      (l) => `
+                    <a class="about-link-row" href="${l.href}" ${l.href.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+                      <span class="about-link-label">${l.label}</span>
+                      <span class="about-link-val">${l.href.replace(/^mailto:/, '')}</span>
                     </a>
                   `
                     )
                     .join('')}
-                </div>
-              </div>`
-            : ''
-        }
-      </section>
+                </div>`
+              : '<p class="aside-empty">暂无公开联系方式。</p>'
+          }
+        </section>
+      </div>
 
-      <section class="liquid-glass liquid-glass-elevated about-card" id="about-guestbook-mount"></section>
+      ${
+        friends.length
+          ? `<section class="about-friends-block">
+              <h2 class="aside-title" style="margin-bottom: 16px;">友情链接</h2>
+              <div class="friend-links-grid">
+                ${friends
+                  .map(
+                    (f) => `
+                  <a class="friend-folio-row" href="${f.href}" target="_blank" rel="noopener noreferrer">
+                    <div class="friend-folio-head">
+                      <strong>${f.name}</strong>
+                      <span aria-hidden="true">↗</span>
+                    </div>
+                    <p>${f.desc || f.href}</p>
+                  </a>
+                `
+                  )
+                  .join('')}
+              </div>
+            </section>`
+          : ''
+      }
+
+      <div class="about-guestbook-wrap" id="about-guestbook-mount"></div>
+
+      ${renderFooter()}
     </div>
-    ${renderFooter()}
   `;
 
   mountCommentsWidget(document.getElementById('about-guestbook-mount'), {
     target: 'guestbook',
-    title: '站点留言板',
-    subtitle: '来都来了，打个招呼、交换友链或随便聊两句吧。',
-    kicker: 'GUESTBOOK // 访客留言'
+    title: '留言板',
+    subtitle: '欢迎打个招呼、交换友链或随便聊两句。',
+    kicker: '留言'
   });
 }
 
@@ -893,10 +985,48 @@ function handleRoute() {
 
   atmoPanel.setAttribute('hidden', '');
   atmoToggle.setAttribute('aria-expanded', 'false');
+  whisperToggle?.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('is-atmo-open');
 
   const raw = window.location.hash || '#/';
   const [path, queryStr] = raw.split('?');
   const params = new URLSearchParams(queryStr || '');
+  const isHomeRoute =
+    path !== '#/admin' &&
+    !path.startsWith('#/post/') &&
+    path !== '#/posts' &&
+    path !== '#/archive' &&
+    path !== '#/notes' &&
+    path !== '#/about';
+
+  document.body.classList.toggle('route-home', isHomeRoute);
+  document.body.classList.toggle('route-admin', path === '#/admin');
+  document.body.classList.remove('home-scrolled');
+
+  const rootStyle = document.documentElement.style;
+  if (isHomeRoute) {
+    rootStyle.setProperty('--scroll-p', '0');
+    rootStyle.setProperty('--stage-y', '0px');
+    rootStyle.setProperty('--masthead-y', '0px');
+    rootStyle.setProperty('--ridge-y', '0px');
+    rootStyle.setProperty('--stage-vis', '1');
+    rootStyle.setProperty('--nav-p', '0');
+    rootStyle.setProperty('--hero-p', '1');
+    rootStyle.setProperty('--whisper-p', '1');
+    canvasFX?.setBackdropParallax(0, 1);
+  } else {
+    rootStyle.setProperty('--scroll-p', '1');
+    rootStyle.setProperty('--stage-y', '0px');
+    rootStyle.setProperty('--masthead-y', '0px');
+    rootStyle.setProperty('--ridge-y', '0px');
+    rootStyle.setProperty('--stage-vis', '0');
+    rootStyle.setProperty('--nav-p', '1');
+    rootStyle.setProperty('--hero-p', '0');
+    rootStyle.setProperty('--whisper-p', '0');
+    canvasFX?.setBackdropParallax(0, 0);
+  }
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
 
   if (path === '#/admin') {
     scrollCleanup = renderAdminConsole(appRoot, { atmosphere, renderFooter });
@@ -913,20 +1043,19 @@ function handleRoute() {
   } else if (path === '#/notes') {
     renderNotesView();
     updateActiveNav('notes');
-    trackPageView(path, '碎碎念');
+    trackPageView(path, '动态');
   } else if (path === '#/about') {
     renderAboutView();
     updateActiveNav('about');
     trackPageView(path, '关于');
   } else {
-    renderHomeView();
+    scrollCleanup = renderHomeView();
     updateActiveNav('home');
     trackPageView('#/', SITE_CONFIG.brandName);
   }
 
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  attachGlassSpecularHover();
   bindAnnouncementClose();
+  bindScrollTopButtons();
 
   // Subtle hidden admin entrance: double-click copyright text in footer
   appRoot.querySelector('.footer-secret-trigger')?.addEventListener('dblclick', () => {

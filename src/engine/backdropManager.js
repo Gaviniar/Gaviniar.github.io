@@ -79,18 +79,16 @@ export class BackdropManager {
   async update(season, timePhase) {
     const lightKey = getLightKeyForPhase(timePhase);
     const targetKey = `${season}-${lightKey}`;
-    const seq = ++this.requestSeq;
+    if (targetKey === this.currentKey && this.slots[this.activeIdx].classList.contains('is-active')) {
+      return;
+    }
 
+    const seq = ++this.requestSeq;
     const asset = await this.resolveAsset(season, lightKey);
     if (seq !== this.requestSeq) return; // superseded by newer switch
 
     document.documentElement.dataset.artMode = asset.mode;
     document.documentElement.dataset.lightKey = lightKey;
-
-    if (targetKey === this.currentKey && this.slots[this.activeIdx].classList.contains('is-active')) {
-      return;
-    }
-    this.currentKey = targetKey;
 
     const nextIdx = this.activeIdx === 0 ? 1 : 0;
     const nextSlot = this.slots[nextIdx];
@@ -102,6 +100,7 @@ export class BackdropManager {
     // Trigger smooth crossfade on next frame
     requestAnimationFrame(() => {
       if (seq !== this.requestSeq) return;
+      this.currentKey = targetKey;
       nextSlot.classList.add('is-active');
       prevSlot.classList.remove('is-active');
       this.activeIdx = nextIdx;
