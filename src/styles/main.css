@@ -31,7 +31,7 @@
   --fs-base: 16px;
   --fs-lg: 20px;
   --fs-xl: clamp(23px, 2.3vw, 28px);
-  --fs-2xl: clamp(34px, 4.4vw, 50px);
+  --fs-2xl: clamp(38px, 4.6vw, 62px);
 
   /* Unified 3-Step Font Weights */
   --fw-regular: 400;
@@ -45,33 +45,38 @@
 
   --hearth-power: 0.7;
 
-  /* Light Daylight Tone (日出 / 上午 / 下午 — 山谷晨雾暖米色纯色画布) */
-  --canvas-bg: #f4efe6;
-  --canvas-rgb: 244, 239, 230;
-  --ambient-halo: radial-gradient(ellipse 80% 42% at 50% -6%, rgba(232, 194, 144, 0.24) 0%, rgba(244, 239, 230, 0) 72%);
-  --header-bg: rgba(244, 239, 230, 0.97);
-  --surface-elevated: #ece5d8;
-  --surface-subtle: rgba(38, 30, 22, 0.042);
-  --surface-subtle-hover: rgba(38, 30, 22, 0.082);
+  /* Responsive horizontal crop center (synced identically with canvasFx.getBackdropPosX) */
+  --backdrop-pos-x: 50%;
 
-  --ink-strong: #1e1b18;
-  --ink-body: #3b352f;
-  --ink-mute: #6f665c;
-  --hairline: rgba(96, 82, 66, 0.17);
-  --swiss-hair: rgba(96, 82, 66, 0.17);
-  --swiss-hair-strong: rgba(58, 48, 38, 0.36);
+  /* Light Daylight Tone (上午 / 下午 — 高海拔雪峰晴空矿石雾白画布) */
+  --canvas-bg: #f1f3f5;
+  --canvas-rgb: 241, 243, 245;
+  --ambient-halo: radial-gradient(ellipse 84% 44% at 50% -6%, rgba(162, 196, 228, 0.24) 0%, rgba(241, 243, 245, 0) 74%);
+  --reading-peak-far: rgba(112, 134, 158, 0.085);
+  --reading-peak-near: rgba(88, 108, 132, 0.065);
+  --header-bg: rgba(241, 243, 245, 0.97);
+  --surface-elevated: #e6eaef;
+  --surface-subtle: rgba(24, 34, 48, 0.042);
+  --surface-subtle-hover: rgba(24, 34, 48, 0.082);
+
+  --ink-strong: #18202a;
+  --ink-body: #323c48;
+  --ink-mute: #616d7c;
+  --hairline: rgba(54, 68, 86, 0.15);
+  --swiss-hair: rgba(54, 68, 86, 0.15);
+  --swiss-hair-strong: rgba(34, 46, 62, 0.34);
 
   --accent: #b85d3b;
   --accent-soft: rgba(184, 93, 59, 0.11);
-  --accent-tech: #4b6b58;
-  --accent-tech-soft: rgba(75, 107, 88, 0.11);
-  --accent-cobalt: #5c708a;
+  --accent-tech: #3e6b62;
+  --accent-tech-soft: rgba(62, 107, 98, 0.11);
+  --accent-cobalt: #4f6f8f;
 
-  /* Temperature-calibrated Callout tones (Light warm cream) */
-  --callout-bg: rgba(112, 92, 68, 0.052);
-  --callout-border: rgba(132, 108, 82, 0.46);
-  --callout-tech-bg: rgba(75, 107, 88, 0.064);
-  --callout-tech-border: rgba(75, 107, 88, 0.58);
+  /* Temperature-calibrated Callout tones (Alpine snow-mist daylight) */
+  --callout-bg: rgba(54, 72, 94, 0.048);
+  --callout-border: rgba(78, 98, 122, 0.44);
+  --callout-tech-bg: rgba(62, 107, 98, 0.064);
+  --callout-tech-border: rgba(62, 107, 98, 0.56);
   --callout-warn-bg: rgba(184, 93, 59, 0.068);
   --callout-warn-border: rgba(184, 93, 59, 0.64);
 
@@ -83,110 +88,126 @@
   --glass-border-outer: var(--hairline);
   --glass-inset-top: transparent;
   --glass-inset-bottom: transparent;
-  --glass-shadow: 0 12px 32px -20px rgba(42, 32, 22, 0.16);
+  --glass-shadow: 0 12px 32px -20px rgba(24, 34, 48, 0.15);
   --glass-blur: 0px;
 
+  --code-bg: #171d26;
+  --code-ink: #eef2f6;
+  --code-border: rgba(54, 68, 86, 0.22);
+}
+
+/* Warm Dawn Ivory for Sunrise (pairs with alpine-golden.webp) */
+html[data-tone="light"][data-time="sunrise"] {
+  --canvas-bg: #f4efe8;
+  --canvas-rgb: 244, 239, 232;
+  --header-bg: rgba(244, 239, 232, 0.97);
+  --surface-elevated: #eae3d8;
+  --surface-subtle: rgba(38, 30, 22, 0.042);
+  --surface-subtle-hover: rgba(38, 30, 22, 0.082);
+  --ink-strong: #1e1b18;
+  --ink-body: #3b352f;
+  --ink-mute: #6f665c;
+  --hairline: rgba(96, 82, 66, 0.16);
+  --swiss-hair: rgba(96, 82, 66, 0.16);
+  --swiss-hair-strong: rgba(58, 48, 38, 0.35);
+  --ambient-halo: radial-gradient(ellipse 80% 44% at 50% -6%, rgba(240, 184, 142, 0.26) 0%, rgba(244, 239, 232, 0) 72%);
+  --reading-peak-far: rgba(154, 126, 98, 0.09);
+  --reading-peak-near: rgba(124, 98, 76, 0.068);
+  --callout-bg: rgba(112, 92, 68, 0.052);
+  --callout-border: rgba(132, 108, 82, 0.46);
   --code-bg: #201c19;
   --code-ink: #f3ede4;
-  --code-border: rgba(96, 82, 66, 0.22);
 }
 
-/* Subtle seasonal & sunrise tinting for Daylight Solid Canvas */
-html[data-tone="light"][data-time="sunrise"] {
-  --canvas-bg: #f6eee5;
-  --canvas-rgb: 246, 238, 229;
-  --header-bg: rgba(246, 238, 229, 0.97);
-  --ambient-halo: radial-gradient(ellipse 80% 44% at 50% -6%, rgba(242, 180, 146, 0.28) 0%, rgba(246, 238, 229, 0) 72%);
-}
-
-html[data-tone="light"][data-season="winter"] {
-  --canvas-bg: #efede9;
-  --canvas-rgb: 239, 237, 233;
-  --header-bg: rgba(239, 237, 233, 0.97);
-  --surface-elevated: #e6e3dd;
-  --ambient-halo: radial-gradient(ellipse 80% 42% at 50% -6%, rgba(196, 210, 226, 0.24) 0%, rgba(239, 237, 233, 0) 72%);
-}
-
-/* Warm Golden Hour Tone (夕阳 — 焦糖暮棕纯色画布) */
+/* Warm Golden Hour Tone (夕阳 — 雪峰暮色烟岩暖灰画布) */
 html[data-tone="warm"] {
-  --canvas-bg: #211511;
-  --canvas-rgb: 33, 21, 17;
-  --ambient-halo: radial-gradient(ellipse 82% 46% at 50% -8%, rgba(226, 134, 72, 0.20) 0%, rgba(33, 21, 17, 0) 74%);
-  --header-bg: rgba(33, 21, 17, 0.97);
-  --surface-elevated: #2b1c17;
-  --surface-subtle: rgba(255, 226, 192, 0.05);
-  --surface-subtle-hover: rgba(255, 226, 192, 0.095);
+  --canvas-bg: #1b1616;
+  --canvas-rgb: 27, 22, 22;
+  --ambient-halo:
+    radial-gradient(ellipse 68% 40% at 22% -8%, rgba(232, 146, 84, 0.19) 0%, rgba(27, 22, 22, 0) 72%),
+    radial-gradient(ellipse 82% 46% at 56% -10%, rgba(212, 134, 92, 0.12) 0%, rgba(27, 22, 22, 0) 74%);
+  --reading-peak-far: rgba(226, 174, 136, 0.075);
+  --reading-peak-near: rgba(188, 136, 106, 0.055);
+  --header-bg: rgba(27, 22, 22, 0.97);
+  --surface-elevated: #251f1e;
+  --surface-subtle: rgba(255, 228, 200, 0.05);
+  --surface-subtle-hover: rgba(255, 228, 200, 0.095);
 
-  --ink-strong: #f7efe4;
-  --ink-body: #dfd1bf;
-  --ink-mute: #b09b86;
-  --hairline: rgba(255, 224, 186, 0.14);
-  --swiss-hair: rgba(255, 224, 186, 0.14);
-  --swiss-hair-strong: rgba(255, 224, 186, 0.34);
+  --ink-strong: #f6efe7;
+  --ink-body: #ddd1c4;
+  --ink-mute: #a8998d;
+  --hairline: rgba(255, 228, 198, 0.13);
+  --swiss-hair: rgba(255, 228, 198, 0.13);
+  --swiss-hair-strong: rgba(255, 228, 198, 0.32);
 
-  --accent: #e09156;
-  --accent-soft: rgba(224, 145, 86, 0.15);
-  --accent-tech: #86b898;
-  --accent-tech-soft: rgba(134, 184, 152, 0.14);
+  --accent: #e2945a;
+  --accent-soft: rgba(226, 148, 90, 0.15);
+  --accent-tech: #84b89e;
+  --accent-tech-soft: rgba(132, 184, 158, 0.14);
   --accent-cobalt: #8eaac8;
 
-  /* Temperature-calibrated Callout tones (Warm sunset caramel) */
-  --callout-bg: rgba(255, 220, 182, 0.044);
-  --callout-border: rgba(224, 178, 134, 0.44);
-  --callout-tech-bg: rgba(164, 188, 154, 0.058);
-  --callout-tech-border: rgba(154, 186, 152, 0.52);
-  --callout-warn-bg: rgba(224, 145, 86, 0.072);
-  --callout-warn-border: rgba(224, 145, 86, 0.62);
+  /* Temperature-calibrated Callout tones (Warm alpine dusk) */
+  --callout-bg: rgba(255, 222, 188, 0.044);
+  --callout-border: rgba(224, 178, 138, 0.42);
+  --callout-tech-bg: rgba(132, 184, 158, 0.056);
+  --callout-tech-border: rgba(132, 184, 158, 0.50);
+  --callout-warn-bg: rgba(226, 148, 90, 0.070);
+  --callout-warn-border: rgba(226, 148, 90, 0.62);
 
-  --glass-shadow: 0 14px 36px -20px rgba(10, 4, 2, 0.44);
-  --code-bg: #170e0b;
-  --code-ink: #f5ece0;
-  --code-border: rgba(255, 224, 186, 0.14);
+  --glass-shadow: 0 14px 36px -20px rgba(8, 5, 4, 0.44);
+  --code-bg: #120f0f;
+  --code-ink: #f4ece3;
+  --code-border: rgba(255, 228, 198, 0.13);
 }
 
-/* Dark Twilight & Midnight Tone (傍晚 / 深夜 — 炉火暖炭深夜纯色画布) */
+/* Dark Twilight & Midnight Tone (傍晚 / 深夜 — 冷月雪峰深蓝夜墨画布) */
 html[data-tone="dark"] {
-  --canvas-bg: #151210;
-  --canvas-rgb: 21, 18, 16;
-  --ambient-halo: radial-gradient(ellipse 84% 48% at 50% -8%, rgba(218, 150, 96, 0.14) 0%, rgba(21, 18, 16, 0) 74%);
-  --header-bg: rgba(21, 18, 16, 0.98);
-  --surface-elevated: #1f1a17;
-  --surface-subtle: rgba(246, 234, 218, 0.045);
-  --surface-subtle-hover: rgba(246, 234, 218, 0.088);
+  --canvas-bg: #10151d;
+  --canvas-rgb: 16, 21, 29;
+  --ambient-halo:
+    radial-gradient(ellipse 60% 38% at 24% -10%, rgba(84, 196, 168, 0.11) 0%, rgba(16, 21, 29, 0) 74%),
+    radial-gradient(ellipse 66% 42% at 72% -10%, rgba(92, 182, 172, 0.10) 0%, rgba(16, 21, 29, 0) 76%),
+    radial-gradient(ellipse 86% 48% at 50% -8%, rgba(114, 152, 206, 0.09) 0%, rgba(16, 21, 29, 0) 74%);
+  --reading-peak-far: rgba(146, 182, 216, 0.078);
+  --reading-peak-near: rgba(112, 150, 186, 0.056);
+  --header-bg: rgba(16, 21, 29, 0.98);
+  --surface-elevated: #18202c;
+  --surface-subtle: rgba(214, 230, 250, 0.046);
+  --surface-subtle-hover: rgba(214, 230, 250, 0.09);
 
-  --ink-strong: #f3ece2;
-  --ink-body: #d5cbbd;
-  --ink-mute: #9c9184;
-  --hairline: rgba(246, 234, 218, 0.12);
-  --swiss-hair: rgba(246, 234, 218, 0.12);
-  --swiss-hair-strong: rgba(246, 234, 218, 0.30);
+  --ink-strong: #edf2f8;
+  --ink-body: #cad5e2;
+  --ink-mute: #8c9bae;
+  --hairline: rgba(206, 224, 246, 0.12);
+  --swiss-hair: rgba(206, 224, 246, 0.12);
+  --swiss-hair-strong: rgba(206, 224, 246, 0.30);
 
-  --accent: #d98658;
-  --accent-soft: rgba(217, 134, 88, 0.15);
-  --accent-tech: #83b497;
-  --accent-tech-soft: rgba(131, 180, 151, 0.14);
-  --accent-cobalt: #8aa8cc;
+  --accent: #e0915a;
+  --accent-soft: rgba(224, 145, 90, 0.15);
+  --accent-tech: #76b8a2;
+  --accent-tech-soft: rgba(118, 184, 162, 0.14);
+  --accent-cobalt: #86aad2;
 
-  /* Temperature-calibrated Callout tones (Dark warm charcoal hearth) */
-  --callout-bg: rgba(244, 228, 208, 0.036);
-  --callout-border: rgba(206, 184, 158, 0.38);
-  --callout-tech-bg: rgba(154, 180, 156, 0.052);
-  --callout-tech-border: rgba(136, 174, 148, 0.50);
-  --callout-warn-bg: rgba(217, 134, 88, 0.064);
-  --callout-warn-border: rgba(217, 134, 88, 0.60);
+  /* Temperature-calibrated Callout tones (Moonlit alpine midnight) */
+  --callout-bg: rgba(204, 224, 248, 0.038);
+  --callout-border: rgba(146, 176, 208, 0.40);
+  --callout-tech-bg: rgba(118, 184, 162, 0.056);
+  --callout-tech-border: rgba(118, 184, 162, 0.52);
+  --callout-warn-bg: rgba(224, 145, 90, 0.066);
+  --callout-warn-border: rgba(224, 145, 90, 0.60);
 
-  --glass-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.50);
-  --code-bg: #0f0c0a;
-  --code-ink: #f0e9de;
-  --code-border: rgba(246, 234, 218, 0.12);
+  --glass-shadow: 0 16px 40px -20px rgba(0, 4, 10, 0.52);
+  --code-bg: #0b0f15;
+  --code-ink: #eaf0f7;
+  --code-border: rgba(206, 224, 246, 0.12);
 }
 
 html[data-tone="dark"][data-time="dusk"] {
-  --canvas-bg: #17161c;
-  --canvas-rgb: 23, 22, 28;
-  --header-bg: rgba(23, 22, 28, 0.98);
-  --surface-elevated: #211f28;
-  --ambient-halo: radial-gradient(ellipse 84% 48% at 50% -8%, rgba(164, 152, 206, 0.15) 0%, rgba(23, 22, 28, 0) 74%);
+  --canvas-bg: #141925;
+  --canvas-rgb: 20, 25, 37;
+  --header-bg: rgba(20, 25, 37, 0.98);
+  --surface-elevated: #1d2434;
+  --ambient-halo: radial-gradient(ellipse 84% 48% at 50% -8%, rgba(138, 164, 218, 0.15) 0%, rgba(20, 25, 37, 0) 74%);
 }
 
 *, *::before, *::after {
@@ -239,7 +260,7 @@ body.is-zen .ambient-sky-halo {
   opacity: 0 !important;
 }
 
-/* Slow Parallax Painting Layer (0.35x vertical drift + subtle depth softening) */
+/* Slow Parallax Painting Layer (native zero-transform crispness at scroll=0 & Zen; transforms only during scroll/intro) */
 .manor-parallax-stage {
   position: absolute;
   top: 0;
@@ -247,11 +268,68 @@ body.is-zen .ambient-sky-halo {
   right: 0;
   height: 100svh;
   overflow: hidden;
-  transform: translate3d(0, var(--stage-y, 0px), 0) scale(calc(1 + var(--scroll-p, 0) * 0.032));
-  filter: blur(calc(var(--scroll-p, 0) * 3.5px));
+  transform: none;
+  filter: none;
   opacity: var(--stage-vis, 1);
-  will-change: transform, opacity, filter;
+  will-change: auto;
   transition: opacity 0.25s linear;
+}
+
+/* Soft depth blur & subtle zoom engage ONLY once the user actively scrolls down */
+body.route-home.is-scrolling-stage:not(.is-zen) .manor-parallax-stage {
+  transform: translate3d(0, var(--stage-y, 0px), 0) scale(calc(1 + var(--scroll-p, 0) * 0.024));
+  filter: blur(calc(var(--scroll-p, 0) * 3.0px));
+  will-change: transform, opacity;
+}
+
+/* Restrained single-session 1.8s cinematic push-in on initial landing (clears completely afterward) */
+@keyframes openingStagePushIn {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.046);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes openingMastheadRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes openingWhisperFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+body.route-home.is-opening-intro:not(.is-zen) .manor-parallax-stage {
+  will-change: transform, opacity;
+  animation: openingStagePushIn 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+body.route-home.is-opening-intro:not(.is-zen) .wallpaper-masthead {
+  animation: openingMastheadRise 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+body.route-home.is-opening-intro:not(.is-zen) .wallpaper-scroll-cue,
+body.route-home.is-opening-intro:not(.is-zen) .wallpaper-corner-bar {
+  animation: openingWhisperFade 0.9s ease 0.72s both;
+}
+
+body.near-campfire {
+  cursor: pointer;
 }
 
 /* Inner pages hide the full painting by default so the solid atmospheric canvas & particles lead */
@@ -260,49 +338,48 @@ body:not(.route-home):not(.is-zen) .manor-parallax-stage {
   pointer-events: none;
 }
 
-/* Zen Scenic Mode: smoothly restore the 100% crisp full-screen painting from ANY page or scroll offset */
+/* Zen Scenic Mode: restore native 100% crisp full-screen painting with zero compositor transform/filter */
 body.is-zen .manor-parallax-stage {
   height: 100svh;
-  transform: translate3d(0, 0, 0) scale(1) !important;
+  transform: none !important;
   filter: none !important;
+  will-change: auto !important;
   opacity: 1 !important;
-  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.55s ease;
+  transition: opacity 0.45s ease;
 }
 
 .manor-parallax-wrap {
   position: absolute;
   inset: 0;
-  will-change: transform;
-  transform: scale(1.045);
 }
 
-/* Feather-light bottom mist — kept restrained at scroll=0 so bridge & stone path remain crystal clear */
+/* Scroll-activated bottom mist — completely invisible at scroll=0 so bottom-left Dragonborn & campfire stay 100% clear */
 .manor-horizon-mist {
   position: absolute;
   left: 0;
   right: 0;
   bottom: -2px;
-  height: 16vh;
+  height: 15vh;
   pointer-events: none;
-  opacity: calc(0.20 + var(--scroll-p, 0) * 0.80);
+  opacity: calc(var(--scroll-p, 0) * 0.96);
   background: linear-gradient(
     180deg,
     rgba(var(--canvas-rgb), 0) 0%,
-    rgba(var(--canvas-rgb), 0.18) 46%,
-    rgba(var(--canvas-rgb), 0.64) 80%,
+    rgba(var(--canvas-rgb), 0.22) 48%,
+    rgba(var(--canvas-rgb), 0.72) 82%,
     rgba(var(--canvas-rgb), 1) 100%
   );
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s ease;
 }
 
 body.is-zen .manor-horizon-mist {
   opacity: 0 !important;
 }
 
-/* Layer 2 (1.05x Foreground Parallax): Firewatch Alpine Mountain & Pine Silhouette Curtain */
+/* Layer 2 (1.05x Foreground Parallax): Firewatch Alpine Mountain Silhouette Curtain (parked cleanly below fold at scroll=0) */
 .manor-ridge-curtain {
   position: absolute;
-  top: 94svh;
+  top: 100svh;
   left: 0;
   right: 0;
   z-index: 2;
@@ -325,7 +402,7 @@ body.is-zen .manor-ridge-curtain {
   height: clamp(128px, 16vh, 180px);
   z-index: 0;
   pointer-events: none;
-  opacity: calc(0.12 + var(--scroll-p, 0) * 0.88);
+  opacity: var(--scroll-p, 0);
   background: linear-gradient(
     180deg,
     rgba(var(--canvas-rgb), 0) 0%,
@@ -333,6 +410,45 @@ body.is-zen .manor-ridge-curtain {
     rgba(var(--canvas-rgb), 0.36) 82%,
     rgba(var(--canvas-rgb), 0) 100%
   );
+}
+
+/* Soft Multi-Layered Organic Cloud-Sea Mist Curtain (Active when SCENE_FEATURES.cloudScrollTransition = true) */
+.cloud-curtain-head {
+  display: none;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: clamp(190px, 26vh, 270px);
+  margin-top: -42px;
+  margin-bottom: -2px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 34% 64% at 14% 94%, rgba(var(--canvas-rgb), 0.88) 0%, rgba(var(--canvas-rgb), 0.36) 56%, rgba(var(--canvas-rgb), 0) 86%),
+    radial-gradient(ellipse 40% 72% at 44% 96%, rgba(var(--canvas-rgb), 0.92) 0%, rgba(var(--canvas-rgb), 0.42) 54%, rgba(var(--canvas-rgb), 0) 88%),
+    radial-gradient(ellipse 38% 68% at 76% 94%, rgba(var(--canvas-rgb), 0.88) 0%, rgba(var(--canvas-rgb), 0.38) 54%, rgba(var(--canvas-rgb), 0) 86%),
+    radial-gradient(ellipse 28% 58% at 96% 96%, rgba(var(--canvas-rgb), 0.86) 0%, rgba(var(--canvas-rgb), 0.34) 55%, rgba(var(--canvas-rgb), 0) 85%),
+    linear-gradient(
+      180deg,
+      rgba(var(--canvas-rgb), 0) 0%,
+      rgba(var(--canvas-rgb), 0.14) 36%,
+      rgba(var(--canvas-rgb), 0.56) 68%,
+      rgba(var(--canvas-rgb), 0.90) 88%,
+      rgba(var(--canvas-rgb), 1) 100%
+    );
+  transition: background 0.45s ease;
+}
+
+html.use-cloud-transition .cloud-curtain-head {
+  display: block;
+}
+
+html.use-cloud-transition .ridge-svg {
+  display: none;
+}
+
+html.use-cloud-transition .ridge-soft-mist {
+  top: -72px;
+  height: clamp(150px, 20vh, 220px);
 }
 
 .ridge-svg {
@@ -388,16 +504,82 @@ body.is-zen .atmosphere-paper-grain {
   opacity: 0 !important;
 }
 
+/* Layer 3b: Whisper-faint distant alpine silhouette horizon for scrolled reading continuity
+   Stays completely invisible at hero scroll=0 & in Zen mode; fades in gently once reading folio leads */
+.reading-alpine-horizon {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(138px, 21vh, 235px);
+  z-index: 3;
+  pointer-events: none;
+  opacity: calc((var(--scroll-p, 0) - 0.45) * 1.82);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.85) 38%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.85) 38%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  transition: opacity 0.45s ease;
+}
+
+html.use-reading-atmosphere .reading-alpine-horizon {
+  display: block;
+}
+
+body.is-zen .reading-alpine-horizon {
+  opacity: 0 !important;
+}
+
+.reading-horizon-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.72) 22%,
+    rgba(0, 0, 0, 0.34) 50%,
+    rgba(0, 0, 0, 0.72) 78%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.72) 22%,
+    rgba(0, 0, 0, 0.34) 50%,
+    rgba(0, 0, 0, 0.72) 78%,
+    rgba(0, 0, 0, 1) 100%
+  );
+}
+
+.reading-peak-far {
+  fill: var(--reading-peak-far);
+  transition: fill 0.55s ease;
+}
+
+.reading-peak-near {
+  fill: var(--reading-peak-near);
+  transition: fill 0.55s ease;
+}
+
 .manor-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center center;
+  object-position: var(--backdrop-pos-x, 50%) 50%;
   opacity: 0;
   transition: opacity 1.35s cubic-bezier(0.22, 1, 0.36, 1), filter 1.2s ease;
-  will-change: opacity, filter;
 }
 
 .manor-layer.is-active {
@@ -405,184 +587,54 @@ body.is-zen .atmosphere-paper-grain {
 }
 
 /* ==========================================================================
-   12-IMAGE NATIVE MODE vs SIMULATED FALLBACK LIGHTING GRADING
+   3-PHASE NATIVE 4K PHOTOGRAPHIC GRADING (FAITHFUL TO CALIBRATED MASTERS)
+   Zero destructive hue-rotate or brightness boost that would amplify sky noise
    ========================================================================== */
 
-/* Fallback seasonal tint when a season's dedicated image is not yet present */
-.manor-layer[data-fallback-season="autumn"] {
-  filter: sepia(0.36) saturate(1.38) hue-rotate(-24deg) contrast(1.05);
+html[data-weather="rain"] .manor-layer.is-active {
+  filter: brightness(0.86) contrast(1.03) saturate(0.82);
 }
-.manor-layer[data-fallback-season="winter"] {
-  filter: saturate(0.32) brightness(1.06) hue-rotate(155deg) contrast(1.05);
-}
-
-/* NATIVE 12-IMAGE MODE (manor-{season}-{day|golden|night}.jpg loaded):
-   Preserves 100% of native painted lighting & metallic fire reflections,
-   applying only delicate tonal nuance to split 3 keyframes into 6 Beijing phases */
-html[data-art-mode="native"][data-time="sunrise"] .manor-layer.is-active {
-  filter: brightness(1.06) saturate(0.96) hue-rotate(9deg);
-}
-html[data-art-mode="native"][data-time="morning"] .manor-layer.is-active {
-  filter: brightness(1.03) contrast(1.02) saturate(1.03);
-}
-html[data-art-mode="native"][data-time="afternoon"] .manor-layer.is-active {
-  filter: brightness(1.00) contrast(1.04) saturate(1.07) sepia(0.05);
-}
-html[data-art-mode="native"][data-time="sunset"] .manor-layer.is-active {
-  filter: brightness(0.98) contrast(1.05) saturate(1.10);
-}
-html[data-art-mode="native"][data-time="dusk"] .manor-layer.is-active {
-  filter: brightness(1.18) contrast(0.96) saturate(1.05) hue-rotate(-8deg);
-}
-html[data-art-mode="native"][data-time="night"] .manor-layer.is-active {
-  filter: brightness(1.00) contrast(1.02);
-}
-
-/* Native mode weather softness (keeps native night/golden scenes readable) */
-html[data-art-mode="native"][data-weather="rain"] .manor-layer.is-active {
-  filter: brightness(0.84) contrast(1.05) saturate(0.80);
-}
-html[data-art-mode="native"][data-weather="mist"] .manor-layer.is-active {
-  filter: brightness(0.96) contrast(0.93) saturate(0.88);
-}
-
-/* SIMULATED FALLBACK MODE (4 daytime images or fallback before 12 images are added) */
-html[data-art-mode="simulated"][data-time="sunrise"] .manor-layer.is-active {
-  filter: brightness(0.95) contrast(1.04) saturate(1.12) sepia(0.12) hue-rotate(-8deg);
-}
-html[data-art-mode="simulated"][data-time="morning"] .manor-layer.is-active {
-  filter: brightness(1.04) contrast(1.03) saturate(1.06);
-}
-html[data-art-mode="simulated"][data-time="afternoon"] .manor-layer.is-active {
-  filter: brightness(1.01) contrast(1.06) saturate(1.10) sepia(0.05);
-}
-html[data-art-mode="simulated"][data-time="sunset"] .manor-layer.is-active {
-  filter: brightness(0.84) contrast(1.14) saturate(1.30) sepia(0.26) hue-rotate(-14deg);
-}
-html[data-art-mode="simulated"][data-time="dusk"] .manor-layer.is-active {
-  filter: brightness(0.56) contrast(1.15) saturate(0.94) hue-rotate(8deg);
-}
-html[data-art-mode="simulated"][data-time="night"] .manor-layer.is-active {
-  filter: brightness(0.36) contrast(1.22) saturate(0.82) hue-rotate(12deg);
-}
-
-html[data-art-mode="simulated"][data-weather="rain"] .manor-layer.is-active {
-  filter: brightness(0.74) contrast(1.06) saturate(0.72);
-}
-html[data-art-mode="simulated"][data-weather="rain"][data-time="night"] .manor-layer.is-active {
-  filter: brightness(0.30) contrast(1.20) saturate(0.62) hue-rotate(14deg);
-}
-html[data-art-mode="simulated"][data-weather="mist"] .manor-layer.is-active {
-  filter: brightness(0.90) contrast(0.92) saturate(0.82);
-}
-html[data-art-mode="simulated"][data-weather="mist"][data-time="night"] .manor-layer.is-active {
-  filter: brightness(0.38) contrast(1.08) saturate(0.72);
+html[data-weather="mist"] .manor-layer.is-active {
+  filter: brightness(0.96) contrast(0.95) saturate(0.90);
 }
 
 .manor-sky-veil,
 .manor-time-grade,
-.manor-weather-veil,
-.manor-hearth-glow,
-.manor-cottage-glow {
+.manor-weather-veil {
   position: absolute;
   inset: 0;
   transition: opacity 1.1s ease, background 1.1s ease;
 }
 
-/* In native 12-image mode, keep CSS light overlays feather-soft so native painted lighting shines */
-html[data-art-mode="native"] .manor-sky-veil {
-  opacity: 0.18 !important;
-}
-html[data-art-mode="native"][data-time="dusk"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(46, 74, 152, 0.28) 0%, rgba(78, 62, 134, 0.14) 45%, rgba(12, 18, 38, 0.06) 100%);
-  mix-blend-mode: screen;
-  opacity: 0.36 !important;
-}
-html[data-art-mode="native"][data-time="night"] .manor-sky-veil {
-  opacity: 0 !important;
-}
-html[data-art-mode="native"] .manor-hearth-glow {
-  opacity: calc(var(--hearth-power) * 0.26) !important;
-}
-html[data-art-mode="native"] .manor-cottage-glow {
-  opacity: 0 !important;
-}
-
-html[data-time="sunrise"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(255, 164, 134, 0.24) 0%, rgba(255, 212, 166, 0.16) 40%, rgba(26, 38, 72, 0.08) 100%);
-  mix-blend-mode: soft-light;
-}
-html[data-time="morning"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(162, 220, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0) 100%);
-}
-html[data-time="afternoon"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(255, 234, 185, 0.10) 0%, rgba(255, 218, 155, 0.06) 45%, rgba(0, 0, 0, 0) 100%);
-}
-html[data-time="sunset"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(122, 46, 98, 0.30) 0%, rgba(246, 114, 52, 0.34) 44%, rgba(56, 22, 14, 0.22) 100%);
-  mix-blend-mode: hard-light;
-  opacity: 0.8;
-}
-html[data-time="dusk"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(16, 28, 76, 0.56) 0%, rgba(58, 42, 98, 0.34) 42%, rgba(12, 18, 38, 0.42) 100%);
-  mix-blend-mode: multiply;
-}
-html[data-time="night"] .manor-sky-veil {
-  background: linear-gradient(180deg, rgba(5, 11, 28, 0.70) 0%, rgba(14, 24, 52, 0.46) 46%, rgba(7, 11, 22, 0.54) 100%);
-  mix-blend-mode: multiply;
-}
-
-/* Secondary subtle lunar/solar bounce */
-html[data-time="night"] .manor-time-grade {
-  background: radial-gradient(circle at 64% 16%, rgba(176, 212, 255, 0.14) 0%, rgba(176, 212, 255, 0) 42%);
-}
-html[data-time="sunset"] .manor-time-grade {
-  background: radial-gradient(circle at 52% 32%, rgba(255, 166, 72, 0.28) 0%, rgba(255, 108, 44, 0) 56%);
-}
-html[data-time="sunrise"] .manor-time-grade {
-  background: radial-gradient(circle at 65% 28%, rgba(255, 206, 152, 0.28) 0%, rgba(255, 160, 128, 0) 52%);
-}
-
-/* Weather Atmospheric Veils */
-html[data-weather="rain"] .manor-weather-veil {
-  background: linear-gradient(180deg, rgba(28, 44, 68, 0.34) 0%, rgba(36, 52, 74, 0.18) 100%);
-}
-html[data-weather="mist"] .manor-weather-veil {
-  background: linear-gradient(180deg, rgba(215, 228, 244, 0.22) 0%, rgba(226, 236, 248, 0.30) 48%, rgba(205, 218, 235, 0.14) 100%);
-}
-html[data-weather="mist"][data-tone="dark"] .manor-weather-veil {
-  background: linear-gradient(180deg, rgba(72, 92, 128, 0.28) 0%, rgba(56, 76, 112, 0.24) 52%, rgba(20, 32, 54, 0.18) 100%);
-}
-html[data-weather="snow"] .manor-weather-veil {
-  background: linear-gradient(180deg, rgba(216, 234, 255, 0.18) 0%, rgba(235, 245, 255, 0.10) 100%);
-}
-
-/* Warm Stone Hearth Glow Spill (anchored left, grows intense at Sunset / Dusk / Night) */
-.manor-hearth-glow {
-  background:
-    radial-gradient(ellipse 32% 42% at 8% 60%, rgba(255, 148, 48, 0.52) 0%, rgba(255, 102, 24, 0.22) 45%, rgba(255, 80, 12, 0) 78%),
-    radial-gradient(ellipse 46% 30% at 22% 82%, rgba(255, 128, 38, 0.24) 0%, rgba(255, 102, 24, 0) 70%);
-  mix-blend-mode: screen;
-  opacity: calc(var(--hearth-power) * 0.85);
-  animation: hearthPulse 3.2s ease-in-out infinite alternate;
-}
-
-/* Warm Manor Cottage Window Glow in the distance during Dusk & Night */
-.manor-cottage-glow {
-  background:
-    radial-gradient(circle at 67.5% 51.5%, rgba(255, 198, 96, 0.42) 0%, rgba(255, 168, 60, 0) 4.2%),
-    radial-gradient(circle at 73.5% 49.5%, rgba(255, 192, 90, 0.36) 0%, rgba(255, 168, 60, 0) 3.8%),
-    radial-gradient(circle at 58.2% 54.5%, rgba(255, 192, 92, 0.30) 0%, rgba(255, 168, 60, 0) 3.2%);
-  mix-blend-mode: screen;
+/* Keep native calibrated masters pure; only subtle mood tint on dusk blue-hour */
+.manor-sky-veil {
   opacity: 0;
 }
-html[data-time="dusk"] .manor-cottage-glow { opacity: 0.72; }
-html[data-time="night"] .manor-cottage-glow { opacity: 0.96; }
+html[data-time="dusk"] .manor-sky-veil {
+  background: linear-gradient(180deg, rgba(48, 72, 128, 0.16) 0%, rgba(36, 48, 86, 0.08) 45%, rgba(12, 18, 32, 0) 100%);
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
 
-@keyframes hearthPulse {
-  0% { transform: scale(1); filter: brightness(0.95); }
-  50% { transform: scale(1.03); filter: brightness(1.08); }
-  100% { transform: scale(0.99); filter: brightness(0.98); }
+.manor-time-grade {
+  opacity: 0;
+}
+
+/* Weather Atmospheric Veils — clearer atmospheric contrast across Rain / Mist / Snow */
+html[data-weather="rain"] .manor-weather-veil {
+  background: linear-gradient(180deg, rgba(18, 30, 46, 0.40) 0%, rgba(24, 38, 56, 0.22) 55%, rgba(16, 26, 40, 0.16) 100%);
+}
+html[data-weather="mist"] .manor-weather-veil {
+  background: linear-gradient(180deg, rgba(214, 226, 240, 0.22) 0%, rgba(226, 236, 248, 0.32) 54%, rgba(206, 218, 234, 0.18) 100%);
+}
+html[data-weather="mist"][data-tone="dark"] .manor-weather-veil {
+  background: linear-gradient(180deg, rgba(58, 78, 110, 0.30) 0%, rgba(48, 66, 96, 0.28) 54%, rgba(18, 28, 48, 0.20) 100%);
+}
+html[data-weather="snow"] .manor-weather-veil {
+  background: linear-gradient(180deg, rgba(214, 230, 248, 0.16) 0%, rgba(232, 242, 252, 0.08) 100%);
+}
+html[data-weather="snow"][data-tone="dark"] .manor-weather-veil {
+  background: linear-gradient(180deg, rgba(96, 124, 158, 0.15) 0%, rgba(36, 52, 76, 0.08) 100%);
 }
 
 #atmosphere-canvas {
@@ -593,10 +645,13 @@ html[data-time="night"] .manor-cottage-glow { opacity: 0.96; }
   pointer-events: none;
 }
 
+/* Zero top-sky darkening (protects night aurora & Milky Way); whisper-light lower edge framing only */
 .manor-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 84% 78% at 50% 48%, rgba(0, 0, 0, 0) 54%, rgba(6, 10, 20, 0.34) 100%);
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 68%, rgba(6, 10, 18, 0.22) 100%),
+    radial-gradient(ellipse 96% 68% at 50% 94%, rgba(0, 0, 0, 0) 66%, rgba(6, 10, 18, 0.18) 100%);
   pointer-events: none;
 }
 
@@ -640,6 +695,10 @@ html[data-time="night"] .manor-cottage-glow { opacity: 0.96; }
   justify-content: space-between;
   gap: 16px;
   padding: 13px 0;
+}
+
+.dock-inner > * {
+  min-width: 0;
 }
 
 .brand-mark {
@@ -696,6 +755,7 @@ html[data-time="night"] .manor-cottage-glow { opacity: 0.96; }
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .hud-pill,
@@ -714,6 +774,7 @@ html[data-time="night"] .manor-cottage-glow { opacity: 0.96; }
   font-weight: var(--fw-regular);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
@@ -758,8 +819,8 @@ html[data-time="night"] .manor-cottage-glow { opacity: 0.96; }
 
 .atmo-grid {
   display: grid;
-  grid-template-columns: 1.55fr 1fr 1fr;
-  gap: 18px;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 22px;
 }
 
 .atmo-head {
@@ -889,6 +950,8 @@ body.is-zen .app-root {
   z-index: 50;
   display: inline-flex;
   align-items: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
   gap: 14px;
   padding: 8px 10px 8px 18px;
   border-radius: var(--radius-pill);
@@ -896,6 +959,7 @@ body.is-zen .app-root {
   border: 1px solid rgba(250, 245, 236, 0.22);
   color: #f4efe7;
   font-size: var(--fs-sm);
+  white-space: nowrap;
 }
 
 .zen-restore-bar[hidden] {
@@ -908,6 +972,7 @@ body.is-zen .app-root {
   gap: 8px;
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .zen-sep {
@@ -923,6 +988,8 @@ body.is-zen .app-root {
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -4159,6 +4226,8 @@ body.is-zen #atmosphere-canvas {
 .site-header button:focus:not(:focus-visible),
 .site-header a:focus:not(:focus-visible),
 .wallpaper-atmo-whisper:focus:not(:focus-visible),
+.wallpaper-audio-btn:focus:not(:focus-visible),
+.zen-audio-btn:focus:not(:focus-visible),
 .wallpaper-scroll-cue:focus:not(:focus-visible),
 .zen-exit-btn:focus:not(:focus-visible),
 .journal-filter-btn:focus:not(:focus-visible),
@@ -4174,6 +4243,8 @@ body.is-zen #atmosphere-canvas {
 .site-header button:focus-visible,
 .site-header a:focus-visible,
 .wallpaper-atmo-whisper:focus-visible,
+.wallpaper-audio-btn:focus-visible,
+.zen-audio-btn:focus-visible,
 .wallpaper-scroll-cue:focus-visible,
 .zen-exit-btn:focus-visible,
 .journal-filter-btn:focus-visible,
@@ -4186,8 +4257,8 @@ body.is-zen #atmosphere-canvas {
   outline-offset: 3px;
 }
 
-/* Corner Whisper Trigger (Visible ONLY at Home scroll=0) */
-.wallpaper-atmo-whisper {
+/* Corner Whisper Bar (Visible ONLY at Home scroll=0: subtle ambient audio toggle + live clock/weather pill) */
+.wallpaper-corner-bar {
   position: fixed;
   top: 24px;
   right: 32px;
@@ -4195,7 +4266,27 @@ body.is-zen #atmosphere-canvas {
   display: none;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
+  opacity: calc(var(--whisper-p, 1) * 0.92);
+  transition: opacity 0.25s ease;
+}
+
+body.route-home .wallpaper-corner-bar {
+  display: inline-flex;
+}
+
+body.route-home.home-scrolled .wallpaper-corner-bar,
+body.route-home.is-atmo-open .wallpaper-corner-bar,
+body.is-zen .wallpaper-corner-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wallpaper-atmo-whisper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
   border: 1px solid rgba(250, 245, 236, 0.20);
   background: rgba(16, 14, 13, 0.24);
@@ -4206,27 +4297,133 @@ body.is-zen #atmosphere-canvas {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
   cursor: pointer;
-  opacity: calc(var(--whisper-p, 1) * 0.90);
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42);
-  transition: opacity 0.25s ease, background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
-}
-
-body.route-home .wallpaper-atmo-whisper {
-  display: inline-flex;
-}
-
-body.route-home.home-scrolled .wallpaper-atmo-whisper,
-body.route-home.is-atmo-open .wallpaper-atmo-whisper,
-body.is-zen .wallpaper-atmo-whisper {
-  opacity: 0;
-  pointer-events: none;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
 }
 
 .wallpaper-atmo-whisper:hover {
-  opacity: 1;
-  background: rgba(16, 14, 13, 0.46);
-  border-color: rgba(250, 245, 236, 0.38);
+  background: rgba(16, 18, 24, 0.54);
+  border-color: rgba(250, 245, 236, 0.42);
   color: #faf6ee;
+}
+
+html[data-light-key="day"] .wallpaper-atmo-whisper,
+html[data-light-key="day"] .wallpaper-audio-btn {
+  background: rgba(14, 21, 32, 0.44);
+  border-color: rgba(250, 248, 244, 0.28);
+  color: #faf6ee;
+}
+
+/* Subtle Ambient Audio Waveform Toggle (Home Corner / Top Nav / Zen Bar — Strictly Muted by Default) */
+.wallpaper-audio-btn,
+.zen-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(250, 245, 236, 0.20);
+  background: rgba(16, 14, 13, 0.24);
+  color: rgba(250, 245, 236, 0.78);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+}
+
+.wallpaper-audio-btn:hover,
+.zen-audio-btn:hover {
+  background: rgba(16, 18, 24, 0.54);
+  border-color: rgba(250, 245, 236, 0.44);
+  color: #faf6ee;
+}
+
+.wallpaper-audio-btn.is-playing,
+.zen-audio-btn.is-playing {
+  border-color: rgba(228, 156, 98, 0.58);
+  color: #f6c28c;
+  background: rgba(22, 18, 16, 0.56);
+}
+
+.audio-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-mute);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.audio-toggle-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--swiss-hair-strong);
+  color: var(--ink-strong);
+}
+
+.audio-toggle-btn.is-playing {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+[data-audio-toggle][hidden] {
+  display: none !important;
+}
+
+.audio-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2.5px;
+  height: 12px;
+}
+
+.audio-bars i {
+  display: block;
+  width: 1.8px;
+  border-radius: 2px;
+  background: currentColor;
+  height: 3px;
+  opacity: 0.58;
+  transition: height 0.25s ease, opacity 0.25s ease;
+}
+
+.audio-bars i:nth-child(2) {
+  height: 5px;
+}
+
+[data-audio-toggle].is-playing .audio-bars i {
+  opacity: 1;
+  animation: audioBarWave 1.15s ease-in-out infinite;
+}
+
+[data-audio-toggle].is-playing .audio-bars i:nth-child(1) {
+  animation-delay: 0s;
+}
+
+[data-audio-toggle].is-playing .audio-bars i:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+[data-audio-toggle].is-playing .audio-bars i:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@keyframes audioBarWave {
+  0%, 100% {
+    height: 3.5px;
+  }
+  50% {
+    height: 11px;
+  }
 }
 
 .whisper-dot {
@@ -4349,19 +4546,34 @@ body.is-zen .wallpaper-masthead-track {
   will-change: transform, opacity;
 }
 
-/* Feather-soft natural vignette behind lettering only — zero card box */
+/* Feather-soft natural vignette behind lettering only — zero card box or clipped edge */
 .wallpaper-masthead::before {
   content: "";
   position: absolute;
-  inset: -48px -96px;
+  inset: -96px -160px;
   background: radial-gradient(
-    ellipse 64% 62% at 50% 52%,
-    rgba(16, 13, 10, 0.44) 0%,
-    rgba(16, 13, 10, 0.16) 52%,
-    rgba(16, 13, 10, 0) 76%
+    ellipse closest-side at 50% 50%,
+    rgba(12, 16, 24, 0.42) 0%,
+    rgba(12, 16, 24, 0.16) 54%,
+    rgba(12, 16, 24, 0) 94%
   );
   pointer-events: none;
   z-index: -1;
+  transition: background 0.6s ease;
+}
+
+/* Daytime-only (alpine-day.webp, NOT sunrise which uses alpine-golden.webp):
+   tighter, clearer cool alpine shadow strictly behind lettering so sunlit white clouds
+   stay bright & luminous without grayish cast, while keeping #faf6ee crisp & legible */
+html[data-light-key="day"] .wallpaper-masthead::before {
+  inset: -82px -156px;
+  background: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    rgba(14, 24, 38, 0.44) 0%,
+    rgba(14, 24, 38, 0.21) 45%,
+    rgba(14, 24, 38, 0.06) 72%,
+    rgba(14, 24, 38, 0) 94%
+  );
 }
 
 .wallpaper-title {
@@ -4369,10 +4581,14 @@ body.is-zen .wallpaper-masthead-track {
   font-family: var(--font-brand);
   font-size: var(--fs-2xl);
   font-weight: var(--fw-semibold);
-  line-height: 1.12;
-  letter-spacing: 0.06em;
+  line-height: 1.08;
+  letter-spacing: 0.065em;
   color: #faf6ee;
-  text-shadow: 0 2px 26px rgba(10, 8, 6, 0.46);
+  text-shadow: 0 2px 26px rgba(10, 14, 20, 0.48);
+}
+
+html[data-light-key="day"] .wallpaper-title {
+  text-shadow: 0 2px 24px rgba(10, 18, 30, 0.66), 0 1px 5px rgba(10, 18, 30, 0.48);
 }
 
 .wallpaper-bio {
@@ -4384,7 +4600,12 @@ body.is-zen .wallpaper-masthead-track {
   letter-spacing: 0.14em;
   text-indent: 0.14em;
   color: rgba(250, 246, 238, 0.94);
-  text-shadow: 0 1px 18px rgba(10, 8, 6, 0.52);
+  text-shadow: 0 1px 18px rgba(10, 14, 20, 0.54);
+}
+
+html[data-light-key="day"] .wallpaper-bio {
+  color: #fcf9f3;
+  text-shadow: 0 2px 20px rgba(8, 14, 24, 0.72), 0 1px 5px rgba(8, 14, 24, 0.48);
 }
 
 /* Quiet Breathing Scroll Cue */
@@ -4402,13 +4623,18 @@ body.is-zen .wallpaper-masthead-track {
   font-weight: var(--fw-regular);
   letter-spacing: 0.18em;
   text-indent: 0.18em;
-  text-shadow: 0 1px 14px rgba(10, 8, 6, 0.58);
+  text-shadow: 0 1px 14px rgba(10, 14, 20, 0.58);
   cursor: pointer;
   pointer-events: auto;
   opacity: var(--hero-p, 1);
   transform: translate3d(0, calc(var(--masthead-y, 0px) * 0.45), 0);
   will-change: transform, opacity;
   transition: color 0.25s ease;
+}
+
+html[data-light-key="day"] .wallpaper-scroll-cue {
+  color: rgba(252, 249, 243, 0.95);
+  text-shadow: 0 1px 14px rgba(8, 14, 24, 0.76), 0 1px 4px rgba(8, 14, 24, 0.56);
 }
 
 body.home-scrolled .wallpaper-scroll-cue,
@@ -5638,7 +5864,89 @@ body.is-zen .wallpaper-scroll-cue {
    RESPONSIVE COLLAPSE & MOTION SAFETY
    ========================================================================== */
 
+/* Responsive 21:9 framing synced with canvasFx.getBackdropPosX():
+   shifts horizontal focal point onto Dragonborn + campfire + snow peaks on portrait viewports */
+@media (max-aspect-ratio: 23/20) {
+  :root {
+    --backdrop-pos-x: 39%;
+  }
+}
+
+@media (max-aspect-ratio: 17/20) {
+  :root {
+    --backdrop-pos-x: 33.5%;
+  }
+
+  /* Position hero lettering & scroll cue cleanly inside the open mid-cloud pocket
+     so Dragonborn + campfire (bottom 20%) and aurora/peaks (top 40%) remain completely clear */
+  .wallpaper-masthead-track {
+    padding: 0 20px clamp(185px, 26svh, 250px);
+  }
+
+  .wallpaper-masthead {
+    margin-bottom: clamp(18px, 3.8svh, 36px);
+    padding: 16px 14px;
+  }
+
+  .wallpaper-masthead::before {
+    inset: -52px -42px;
+  }
+
+  html[data-light-key="day"] .wallpaper-masthead::before {
+    inset: -48px -38px;
+  }
+
+  .wallpaper-title {
+    font-size: clamp(36px, 9.8vw, 48px);
+  }
+
+  .wallpaper-bio {
+    margin-top: 12px;
+    font-size: clamp(15px, 4.2vw, 19px);
+  }
+
+  .scroll-cue-line {
+    height: 22px;
+  }
+
+  /* Keep Zen restore pill clear of the bottom cliff Dragonborn & campfire on portrait phones */
+  .zen-restore-bar {
+    top: 16px;
+    bottom: auto;
+    gap: 8px;
+    padding: 6px 8px 6px 13px;
+    max-width: calc(100% - 20px);
+  }
+
+  .zen-status {
+    gap: 6px;
+  }
+
+  .zen-audio-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .zen-exit-btn {
+    padding: 5px 11px;
+  }
+}
+
 @media (max-width: 960px) {
+  .dock-nav {
+    gap: 16px;
+  }
+
+  .dock-controls {
+    gap: 8px;
+  }
+
+  .hud-pill,
+  .zen-btn {
+    padding: 0 10px;
+    gap: 5px;
+  }
+
   body.home-scrolled:not(.is-zen) #atmosphere-canvas,
   body:not(.route-home):not(.is-zen) #atmosphere-canvas {
     -webkit-mask-image: linear-gradient(
@@ -5675,24 +5983,43 @@ body.is-zen .wallpaper-scroll-cue {
   }
 }
 
+@media (max-width: 780px) {
+  .dock-inner {
+    width: calc(100% - 24px);
+    padding: 10px 0;
+    gap: 8px;
+  }
+
+  .brand-mark {
+    font-size: 18px;
+  }
+
+  .dock-controls {
+    gap: 6px;
+  }
+
+  .hud-pill,
+  .zen-btn {
+    height: 32px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: var(--fs-xs);
+  }
+
+  .audio-toggle-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .atmosphere-panel {
+    width: calc(100% - 24px);
+  }
+}
+
 @media (max-width: 720px) {
-  .wallpaper-atmo-whisper {
+  .wallpaper-corner-bar {
     top: 16px;
     right: 16px;
-  }
-
-  .dock-inner {
-    width: calc(100vw - 24px);
-    gap: 10px;
-  }
-
-  .dock-nav {
-    gap: 14px;
-  }
-
-  .wallpaper-masthead {
-    padding: 20px 16px;
-    margin-bottom: 12vh;
   }
 
   .wallpaper-bio {
@@ -5709,8 +6036,57 @@ body.is-zen .wallpaper-scroll-cue {
   }
 }
 
+@media (max-width: 520px) {
+  .dock-inner {
+    width: calc(100% - 20px);
+    gap: 6px;
+  }
+
+  .brand-mark {
+    font-size: 17px;
+    letter-spacing: 0.02em;
+  }
+
+  /* Omit clock digits on narrow phones (OS status bar shows time) so "纯背景" never clips */
+  .hud-pill .hud-clock,
+  .hud-pill .hud-clock-sep {
+    display: none;
+  }
+
+  .hud-pill,
+  .zen-btn {
+    padding: 0 9px;
+    gap: 4px;
+  }
+
+  .atmosphere-panel {
+    width: calc(100% - 20px);
+  }
+}
+
+@media (max-width: 360px) {
+  .brand-mark {
+    font-size: 15.5px;
+  }
+
+  .dock-controls {
+    gap: 4px;
+  }
+
+  .hud-pill,
+  .zen-btn {
+    padding: 0 7px;
+  }
+
+  .audio-toggle-btn {
+    width: 30px;
+    height: 30px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .scroll-cue-line {
+  .scroll-cue-line,
+  [data-audio-toggle].is-playing .audio-bars i {
     animation: none;
   }
 

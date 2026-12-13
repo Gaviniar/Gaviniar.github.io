@@ -5,8 +5,9 @@ export const TIME_PHASES = [
     en: 'SUNRISE',
     range: '05:00–07:59',
     tone: 'light',
-    mood: '雪峰染上玫瑰晨光，庄园石阶尚有微露，炉膛余火轻暖。',
-    hearthPower: 0.45
+    lightKey: 'golden',
+    mood: '晨光越过云海边缘，雪峰染上暖金，崖边篝火余温尚存。',
+    hearthPower: 0.52
   },
   {
     id: 'morning',
@@ -14,8 +15,9 @@ export const TIME_PHASES = [
     en: 'MORNING',
     range: '08:00–11:59',
     tone: 'light',
-    mood: '高纬晴空澄澈通透，晨风掠过草坡与抛光板甲。',
-    hearthPower: 0.25
+    lightKey: 'day',
+    mood: '高空天色澄澈，冷白雪峰与云海层次分明。',
+    hearthPower: 0
   },
   {
     id: 'afternoon',
@@ -23,8 +25,9 @@ export const TIME_PHASES = [
     en: 'AFTERNOON',
     range: '12:00–16:59',
     tone: 'light',
-    mood: '日照饱满而宁静，铁砧上的骑士头盔泛着暖白高光。',
-    hearthPower: 0.28
+    lightKey: 'day',
+    mood: '日光倾洒在高海拔云海之上，山脊轮廓清晰锐利。',
+    hearthPower: 0
   },
   {
     id: 'sunset',
@@ -32,8 +35,9 @@ export const TIME_PHASES = [
     en: 'SUNSET',
     range: '17:00–18:59',
     tone: 'warm',
-    mood: '熔金晚霞倾泻雪岭，长影漫过回廊，石炉火光渐盛。',
-    hearthPower: 0.72
+    lightKey: 'golden',
+    mood: '暮色晚霞漫过云海，悬崖石圈燃起暖火。',
+    hearthPower: 0.78
   },
   {
     id: 'dusk',
@@ -41,7 +45,8 @@ export const TIME_PHASES = [
     en: 'DUSK',
     range: '19:00–20:59',
     tone: 'dark',
-    mood: '靛蓝暮色笼罩山谷，远方庄园亮起窗灯，初星点缀天际。',
+    lightKey: 'night',
+    mood: '夜幕初降，极光与星点浮现于雪峰天际，崖边火光渐明。',
     hearthPower: 0.92
   },
   {
@@ -50,23 +55,17 @@ export const TIME_PHASES = [
     en: 'MIDNIGHT',
     range: '21:00–04:59',
     tone: 'dark',
-    mood: '月华如霜覆于雪山，唯有炉火劈啪作响，照亮盔甲与铁砧。',
+    lightKey: 'night',
+    mood: '月光与微弱极光映照雪岭云海，唯有崖边篝火静静燃烧。',
     hearthPower: 1.0
   }
 ];
 
-export const SEASONS = [
-  { id: 'spring', label: '春', en: 'SPRING', desc: '3–5 月' },
-  { id: 'summer', label: '夏', en: 'SUMMER', desc: '6–8 月' },
-  { id: 'autumn', label: '秋', en: 'AUTUMN', desc: '9–11 月' },
-  { id: 'winter', label: '冬', en: 'WINTER', desc: '12–2 月' }
-];
-
 export const WEATHERS = [
   { id: 'clear', label: '晴', en: 'CLEAR', desc: '晴朗' },
-  { id: 'mist', label: '雾', en: 'MIST', desc: '薄雾' },
-  { id: 'rain', label: '雨', en: 'RAIN', desc: '小雨' },
-  { id: 'snow', label: '雪', en: 'SNOW', desc: '降雪' }
+  { id: 'mist', label: '雾', en: 'MIST', desc: '云雾' },
+  { id: 'rain', label: '雨', en: 'RAIN', desc: '雨丝' },
+  { id: 'snow', label: '雪', en: 'SNOW', desc: '风雪' }
 ];
 
 export function getBeijingDateParts(date = new Date()) {
@@ -104,13 +103,6 @@ export function getTimePhaseFromBeijingHour(hour) {
   return 'night';
 }
 
-export function getSeasonFromMonth(month) {
-  if (month >= 3 && month <= 5) return 'spring';
-  if (month >= 6 && month <= 8) return 'summer';
-  if (month >= 9 && month <= 11) return 'autumn';
-  return 'winter';
-}
-
 export function formatPad(n) {
   return String(n).padStart(2, '0');
 }
@@ -122,7 +114,6 @@ export class AtmosphereController {
     this.state = {
       autoTime: true,
       timePhase: getTimePhaseFromBeijingHour(now.hour),
-      season: getSeasonFromMonth(now.month),
       weather: 'clear',
       clockShort: `${formatPad(now.hour)}:${formatPad(now.minute)}`,
       clockFull: `${formatPad(now.hour)}:${formatPad(now.minute)}:${formatPad(now.second)}`,
@@ -171,12 +162,6 @@ export class AtmosphereController {
     this.onChange?.(this.getSnapshot(), 'env');
   }
 
-  setSeason(seasonId) {
-    this.state.season = seasonId;
-    this.applyToDOM();
-    this.onChange?.(this.getSnapshot(), 'env');
-  }
-
   setWeather(weatherId) {
     this.state.weather = weatherId;
     this.applyToDOM();
@@ -185,12 +170,11 @@ export class AtmosphereController {
 
   getSnapshot() {
     const phaseMeta = TIME_PHASES.find((p) => p.id === this.state.timePhase) || TIME_PHASES[5];
-    const seasonMeta = SEASONS.find((s) => s.id === this.state.season) || SEASONS[2];
     const weatherMeta = WEATHERS.find((w) => w.id === this.state.weather) || WEATHERS[0];
     return {
       ...this.state,
+      lightKey: phaseMeta.lightKey,
       phaseMeta,
-      seasonMeta,
       weatherMeta
     };
   }
@@ -199,7 +183,7 @@ export class AtmosphereController {
     const snap = this.getSnapshot();
     const html = document.documentElement;
     html.dataset.time = snap.timePhase;
-    html.dataset.season = snap.season;
+    html.dataset.lightKey = snap.lightKey;
     html.dataset.weather = snap.weather;
     html.dataset.tone = snap.phaseMeta.tone;
     html.style.setProperty('--hearth-power', String(snap.phaseMeta.hearthPower));

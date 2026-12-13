@@ -2,11 +2,12 @@ import './styles/main.css';
 import {
   AtmosphereController,
   TIME_PHASES,
-  SEASONS,
   WEATHERS
 } from './engine/atmosphere.js';
 import { ManorCanvasFX } from './engine/canvasFx.js';
 import { BackdropManager } from './engine/backdropManager.js';
+import { SCENE_FEATURES } from './engine/sceneFeatures.js';
+import { AmbientAudioEngine } from './engine/ambientAudio.js';
 import { trackPageView, trackEngagement } from './engine/analytics.js';
 import { mountLikeWidget, mountCommentsWidget } from './engine/interactions.js';
 import { renderAdminConsole } from './views/adminView.js';
@@ -26,7 +27,6 @@ const whisperClockEl = document.getElementById('whisper-clock');
 const whisperEnvEl = document.getElementById('whisper-env');
 const autoTimeBtn = document.getElementById('auto-time-btn');
 const timePillsEl = document.getElementById('time-pills');
-const seasonPillsEl = document.getElementById('season-pills');
 const weatherPillsEl = document.getElementById('weather-pills');
 
 const clockEl = document.getElementById('beijing-clock');
@@ -41,7 +41,94 @@ const zenSceneDescEl = document.getElementById('zen-scene-desc');
 let canvasFX = null;
 let atmosphere = null;
 let backdropManager = null;
+let ambientAudio = null;
 let scrollCleanup = null;
+let openingTimer = null;
+
+function clearOpeningIntro() {
+  if (openingTimer) {
+    clearTimeout(openingTimer);
+    openingTimer = null;
+  }
+  document.body.classList.remove('is-opening-intro');
+}
+
+function triggerOpeningPushInIfNeeded() {
+  if (!SCENE_FEATURES.openingPushIn) return;
+  if (window.scrollY > 40) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (sessionStorage.getItem('gavins_opening_played') === '1') return;
+
+  sessionStorage.setItem('gavins_opening_played', '1');
+  clearOpeningIntro();
+  document.body.classList.add('is-opening-intro');
+  openingTimer = setTimeout(() => {
+    clearOpeningIntro();
+  }, 1850);
+}
+
+function setupAmbientAudioControls() {
+  const buttons = Array.from(document.querySelectorAll('[data-audio-toggle]'));
+  if (!SCENE_FEATURES.ambientAudio) {
+    buttons.forEach((btn) => btn.setAttribute('hidden', ''));
+    return;
+  }
+
+  ambientAudio = new AmbientAudioEngine();
+  const syncButtons = (playing) => {
+    buttons.forEach((btn) => {
+      btn.classList.toggle('is-playing', playing);
+      btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      btn.title = playing
+        ? '环境音：播放中（点击静音）'
+        : '环境音：已静音（点击开启山风与篝火）';
+    });
+  };
+
+  ambientAudio.onChange(syncButtons);
+  syncButtons(false);
+
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ambientAudio.toggle();
+    });
+  });
+}
+
+function setupCampfirePokeInteraction() {
+  if (!SCENE_FEATURES.campfirePoke) return;
+
+  document.addEventListener('click', (e) => {
+    if (!canvasFX) return;
+    if (
+      e.target.closest(
+        'a, button, input, textarea, select, label, #glass-dock, #wallpaper-corner-bar, #zen-restore-bar, .home-canvas-band'
+      )
+    ) {
+      return;
+    }
+    const poked = canvasFX.pokeCampfireAt(e.clientX, e.clientY);
+    if (poked) {
+      ambientAudio?.triggerPokeCrackle();
+    }
+  });
+
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!canvasFX) return;
+      const isInteractive = Boolean(
+        e.target &&
+          e.target.closest &&
+          e.target.closest('a, button, #glass-dock, #wallpaper-corner-bar, #zen-restore-bar, .home-canvas-band')
+      );
+      const near = !isInteractive && canvasFX.isNearCampfire(e.clientX, e.clientY);
+      document.body.classList.toggle('near-campfire', near);
+    },
+    { passive: true }
+  );
+}
 
 /* ==========================================================================
    ATMOSPHERE CONTROLLER UI & SYNC
@@ -52,15 +139,6 @@ function renderAtmosphereControls() {
       <button type="button" class="atmo-pill" data-time-pick="${p.id}" title="${p.range} 北京时间">
         <span class="atmo-pill-main">${p.label}</span>
         <span class="atmo-pill-sub">${p.range.split('–')[0]}</span>
-      </button>
-    `
-  ).join('');
-
-  seasonPillsEl.innerHTML = SEASONS.map(
-    (s) => `
-      <button type="button" class="atmo-pill" data-season-pick="${s.id}" title="${s.desc}">
-        <span class="atmo-pill-main">${s.label}</span>
-        <span class="atmo-pill-sub">${s.desc.split(' · ')[0]}</span>
       </button>
     `
   ).join('');
@@ -77,11 +155,6 @@ function renderAtmosphereControls() {
   timePillsEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-time-pick]');
     if (btn) atmosphere.setTimePhase(btn.dataset.timePick);
-  });
-
-  seasonPillsEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-season-pick]');
-    if (btn) atmosphere.setSeason(btn.dataset.seasonPick);
   });
 
   weatherPillsEl.addEventListener('click', (e) => {
@@ -118,7 +191,7 @@ function renderAtmosphereControls() {
     if (
       !atmoPanel.hasAttribute('hidden') &&
       !e.target.closest('#glass-dock') &&
-      !e.target.closest('#wallpaper-atmo-whisper')
+      !e.target.closest('#wallpaper-corner-bar')
     ) {
       setAtmoOpen(false);
     }
@@ -126,15 +199,18 @@ function renderAtmosphereControls() {
 
   const setZen = (enabled) => {
     const rootStyle = document.documentElement.style;
+    if (enabled) clearOpeningIntro();
     document.body.classList.toggle('is-zen', enabled);
     if (enabled) {
       setAtmoOpen(false);
+      document.body.classList.remove('is-scrolling-stage');
       zenRestoreBar.removeAttribute('hidden');
       rootStyle.setProperty('--stage-vis', '1');
       rootStyle.setProperty('--stage-y', '0px');
       rootStyle.setProperty('--ridge-y', '0px');
       rootStyle.setProperty('--scroll-p', '0');
-      canvasFX?.setBackdropParallax(0, 1);
+      canvasFX?.setBackdropParallax(0, 1, window.innerHeight + 40);
+      ambientAudio?.updateAtmosphere(null, 1);
     } else {
       zenRestoreBar.setAttribute('hidden', '');
       if (document.body.classList.contains('route-home')) {
@@ -142,7 +218,8 @@ function renderAtmosphereControls() {
       } else {
         rootStyle.setProperty('--stage-vis', '0');
         rootStyle.setProperty('--scroll-p', '1');
-        canvasFX?.setBackdropParallax(0, 0);
+        canvasFX?.setBackdropParallax(0, 0, 0);
+        ambientAudio?.updateAtmosphere(null, 0);
       }
     }
   };
@@ -167,20 +244,17 @@ function renderAtmosphereControls() {
 function syncAtmosphereHUD(snap) {
   clockEl.textContent = snap.clockShort;
   phaseLabelEl.textContent = snap.phaseMeta.label;
-  envLabelEl.textContent = `${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
+  envLabelEl.textContent = snap.weatherMeta.label;
 
   if (whisperClockEl) whisperClockEl.textContent = snap.clockShort;
-  if (whisperEnvEl) whisperEnvEl.textContent = `${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
+  if (whisperEnvEl) whisperEnvEl.textContent = `${snap.phaseMeta.label} · ${snap.weatherMeta.label}`;
 
   zenClockEl.textContent = snap.clockFull;
-  zenSceneDescEl.textContent = `${snap.phaseMeta.label} · ${snap.seasonMeta.label} · ${snap.weatherMeta.label}`;
+  zenSceneDescEl.textContent = `${snap.phaseMeta.label} · ${snap.weatherMeta.label}`;
 
   autoTimeBtn.classList.toggle('is-active', snap.autoTime);
   timePillsEl.querySelectorAll('[data-time-pick]').forEach((el) => {
     el.classList.toggle('is-active', el.dataset.timePick === snap.timePhase);
-  });
-  seasonPillsEl.querySelectorAll('[data-season-pick]').forEach((el) => {
-    el.classList.toggle('is-active', el.dataset.seasonPick === snap.season);
   });
   weatherPillsEl.querySelectorAll('[data-weather-pick]').forEach((el) => {
     el.classList.toggle('is-active', el.dataset.weatherPick === snap.weather);
@@ -487,8 +561,8 @@ function setupHomeScrollChoreography() {
     const stageDriftY = isZen ? 0 : -(y * 0.35);
     // Mid-speed floating layer (0.60x upward drift of title & poetic verse)
     const mastheadDriftY = -(y * 0.60);
-    // Foreground ridge curtain rises smoothly at 1.05x scroll speed, clamping once it covers the viewport
-    const ridgeDriftY = isZen ? 0 : Math.max(-(vh * 1.24), -(y * 1.05));
+    // Foreground ridge curtain rises smoothly at 1.05x scroll speed from top: 100svh, clamping once it covers the viewport
+    const ridgeDriftY = isZen ? 0 : Math.max(-(vh * 1.28), -(y * 1.05));
     // Once the ridge curtain has swept past the top of the screen, gently fade out painting & hearth FX
     const rawVis = 1 - Math.max(0, y - vh * 0.68) / (vh * 0.36);
     const backdropVis = isZen ? 1 : Math.max(0, Math.min(1, rawVis));
@@ -508,7 +582,13 @@ function setupHomeScrollChoreography() {
     rootStyle.setProperty('--hero-p', heroP.toFixed(4));
     rootStyle.setProperty('--whisper-p', whisperP.toFixed(4));
 
-    canvasFX?.setBackdropParallax(stageDriftY, backdropVis);
+    const ridgeClipY = isZen ? vh + 40 : Math.max(0, vh + ridgeDriftY + 42);
+    canvasFX?.setBackdropParallax(stageDriftY, backdropVis, ridgeClipY);
+    ambientAudio?.updateAtmosphere(null, backdropVis);
+
+    const scrollingStage = !isZen && y > 2;
+    if (scrollingStage) clearOpeningIntro();
+    document.body.classList.toggle('is-scrolling-stage', scrollingStage);
     document.body.classList.toggle('home-scrolled', navP > 0.14);
 
     if (y < 24) {
@@ -906,7 +986,7 @@ function renderAboutView() {
             <div class="rail-meta-row"><span>站点名称</span><span class="rail-meta-val">${SITE_CONFIG.brandName}</span></div>
             <div class="rail-meta-row"><span>时区</span><span class="rail-meta-val">北京时间 (UTC+8)</span></div>
             <div class="rail-meta-row"><span>昼夜切换</span><span class="rail-meta-val">按北京时间自动同步</span></div>
-            <div class="rail-meta-row"><span>背景主题</span><span class="rail-meta-val">支持四季与天气切换</span></div>
+            <div class="rail-meta-row"><span>背景主题</span><span class="rail-meta-val">雪峰昼夜与天气切换</span></div>
           </div>
         </section>
 
@@ -1001,7 +1081,8 @@ function handleRoute() {
 
   document.body.classList.toggle('route-home', isHomeRoute);
   document.body.classList.toggle('route-admin', path === '#/admin');
-  document.body.classList.remove('home-scrolled');
+  document.body.classList.remove('home-scrolled', 'is-scrolling-stage', 'near-campfire');
+  if (!isHomeRoute) clearOpeningIntro();
 
   const rootStyle = document.documentElement.style;
   if (isHomeRoute) {
@@ -1013,7 +1094,8 @@ function handleRoute() {
     rootStyle.setProperty('--nav-p', '0');
     rootStyle.setProperty('--hero-p', '1');
     rootStyle.setProperty('--whisper-p', '1');
-    canvasFX?.setBackdropParallax(0, 1);
+    canvasFX?.setBackdropParallax(0, 1, window.innerHeight + 40);
+    ambientAudio?.updateAtmosphere(null, 1);
   } else {
     rootStyle.setProperty('--scroll-p', '1');
     rootStyle.setProperty('--stage-y', '0px');
@@ -1023,7 +1105,8 @@ function handleRoute() {
     rootStyle.setProperty('--nav-p', '1');
     rootStyle.setProperty('--hero-p', '0');
     rootStyle.setProperty('--whisper-p', '0');
-    canvasFX?.setBackdropParallax(0, 0);
+    canvasFX?.setBackdropParallax(0, 0, 0);
+    ambientAudio?.updateAtmosphere(null, 0);
   }
 
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1050,6 +1133,7 @@ function handleRoute() {
     trackPageView(path, '关于');
   } else {
     scrollCleanup = renderHomeView();
+    triggerOpeningPushInIfNeeded();
     updateActiveNav('home');
     trackPageView('#/', SITE_CONFIG.brandName);
   }
@@ -1067,21 +1151,36 @@ function handleRoute() {
    BOOT
    ========================================================================== */
 function boot() {
+  document.documentElement.classList.toggle(
+    'use-cloud-transition',
+    Boolean(SCENE_FEATURES.cloudScrollTransition)
+  );
+  document.documentElement.classList.toggle(
+    'use-reading-atmosphere',
+    Boolean(SCENE_FEATURES.readingAtmosphere)
+  );
+
   renderAtmosphereControls();
+  setupAmbientAudioControls();
 
   backdropManager = new BackdropManager(slotA, slotB);
   canvasFX = new ManorCanvasFX(canvasEl, parallaxEl);
+  window.__MANOR_FX__ = canvasFX;
+  setupCampfirePokeInteraction();
+
   atmosphere = new AtmosphereController((snap) => {
     syncAtmosphereHUD(snap);
     canvasFX.updateState(snap);
-    backdropManager.update(snap.season, snap.timePhase);
+    backdropManager.update(snap.timePhase);
+    ambientAudio?.updateAtmosphere(snap);
   });
 
   atmosphere.start();
   const initialSnap = atmosphere.getSnapshot();
   syncAtmosphereHUD(initialSnap);
   canvasFX.updateState(initialSnap);
-  backdropManager.update(initialSnap.season, initialSnap.timePhase);
+  backdropManager.update(initialSnap.timePhase);
+  ambientAudio?.updateAtmosphere(initialSnap, 1);
   canvasFX.start();
 
   window.addEventListener('hashchange', handleRoute);

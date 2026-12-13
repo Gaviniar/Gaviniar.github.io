@@ -5,7 +5,7 @@
  *   02 / 文章与可视化写作（文章列表 + 论坛式 Markdown 编辑器 + 拖图压缩上传）
  *   03 / 互动与留言审核（文章评论 & 留言板审核、站长回复、拉黑、点赞榜）
  *   04 / 站点运营与碎碎念（公告栏、碎碎念、NOW、简介、社交链接、友链）
- *   05 / 运维、部署与备份（GitHub Actions 监控、全链路测速、12 幕巡检、全站备份、审计日志）
+ *   05 / 运维、部署与备份（GitHub Actions 监控、全链路测速、背景资源巡检、全站备份、审计日志）
  *   06 / 密钥与系统配置（云端接口、ADMIN_TOKEN、GitHub PAT）
  */
 
@@ -34,8 +34,7 @@ import {
   fetchGitHubWorkflowRuns
 } from '../engine/githubCms.js';
 import { escapeHtml } from '../engine/markdown.js';
-import { BACKDROP_EXT } from '../engine/backdropManager.js';
-import { SEASONS } from '../engine/atmosphere.js';
+import { BACKDROP_FILES } from '../engine/backdropManager.js';
 import { renderArticlesManagerTab } from './adminEditor.js';
 
 function topEntries(obj, limit = 6) {
@@ -1184,7 +1183,7 @@ export function renderAdminConsole(rootEl, { atmosphere, renderFooter }) {
               <div class="admin-form-row">
                 <label class="admin-field">
                   <span>气象 / 心情标签</span>
-                  <input id="note-input-mood" type="text" class="swiss-search" value="${snap.seasonMeta.label} · ${snap.weatherMeta.label}" />
+                  <input id="note-input-mood" type="text" class="swiss-search" value="${snap.phaseMeta.label} · ${snap.weatherMeta.label}" />
                 </label>
                 <div class="admin-field" style="justify-content: flex-end;">
                   <button type="submit" class="featured-cta" style="border: none; cursor: pointer; justify-content: center;">+ 加入待发布列表</button>
@@ -1361,7 +1360,7 @@ export function renderAdminConsole(rootEl, { atmosphere, renderFooter }) {
         date: nowSnap.dateStr,
         time: `${nowSnap.clockShort} CST`,
         phase: nowSnap.phaseMeta.label,
-        mood: mood || `${nowSnap.seasonMeta.label} · ${nowSnap.weatherMeta.label}`,
+        mood: mood || `${nowSnap.phaseMeta.label} · ${nowSnap.weatherMeta.label}`,
         content
       });
       renderOperationsTab();
@@ -1513,39 +1512,37 @@ export function renderAdminConsole(rootEl, { atmosphere, renderFooter }) {
           </div>
         </section>
 
-        <!-- Row 3: 12-Scene Backdrop Inspector -->
+        <!-- Row 3: 3-Phase 21:9 (4480×1920) WebP Backdrop Inspector -->
         <section class="liquid-glass liquid-glass-elevated admin-panel">
           <div class="admin-panel-head">
             <div>
-              <span class="swiss-kicker">HEALTH // 12 幕庄园原画巡检</span>
+              <span class="swiss-kicker">HEALTH // 3 时段 21:9 雪峰背景巡检</span>
               <h2 class="panel-title" style="margin-top: 6px;">背景资源与站点概览</h2>
             </div>
             <span class="swiss-mono" style="font-size: var(--fs-xs); color: var(--ink-mute);">
-              ${POSTS.length} 篇文章 · ${tags.length} 标签 · ${MICRO_NOTES.length} 碎碎念 · ${snap.clockShort} CST
+              ${POSTS.length} 篇文章 · ${tags.length} 标签 · ${MICRO_NOTES.length} 动态 · ${snap.clockShort} CST
             </span>
           </div>
 
           <div class="backdrop-matrix" style="margin-top: 16px;">
-            ${SEASONS.map((s) =>
-              keys
-                .map((k) => {
-                  const file = `manor-${s.id}-${k.id}.${BACKDROP_EXT}`;
-                  return `
-                    <div class="backdrop-check-card" data-probe-file="./assets/${file}">
-                      <div class="backdrop-check-top">
-                        <strong>${s.label} · ${k.label}</strong>
-                        <span class="swiss-tag" data-probe-status>检测中…</span>
-                      </div>
-                      <div class="swiss-mono" style="font-size: var(--fs-xs); color: var(--ink-mute); margin: 4px 0 10px;">${file}</div>
-                      <div class="backdrop-check-foot">
-                        <span class="swiss-mono" style="font-size: var(--fs-xs); color: var(--ink-mute);" data-probe-dim>-- × --</span>
-                        <button type="button" class="status-action-btn" data-preview-season="${s.id}" data-preview-phase="${k.phase}">实时预览</button>
-                      </div>
+            ${keys
+              .map((k) => {
+                const file = BACKDROP_FILES[k.id];
+                return `
+                  <div class="backdrop-check-card" data-probe-file="./assets/${file}">
+                    <div class="backdrop-check-top">
+                      <strong>${k.label}</strong>
+                      <span class="swiss-tag" data-probe-status>检测中…</span>
                     </div>
-                  `;
-                })
-                .join('')
-            ).join('')}
+                    <div class="swiss-mono" style="font-size: var(--fs-xs); color: var(--ink-mute); margin: 4px 0 10px;">${file}</div>
+                    <div class="backdrop-check-foot">
+                      <span class="swiss-mono" style="font-size: var(--fs-xs); color: var(--ink-mute);" data-probe-dim>-- × --</span>
+                      <button type="button" class="status-action-btn" data-preview-phase="${k.phase}">实时预览</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
           </div>
         </section>
       </div>
@@ -1705,7 +1702,7 @@ export function renderAdminConsole(rootEl, { atmosphere, renderFooter }) {
       `;
     });
 
-    // 5. Probe 12 Backdrop Images
+    // 5. Probe 3 Backdrop Images
     bodyEl.querySelectorAll('[data-probe-file]').forEach((card) => {
       const src = card.dataset.probeFile;
       const statusEl = card.querySelector('[data-probe-status]');
@@ -1724,9 +1721,8 @@ export function renderAdminConsole(rootEl, { atmosphere, renderFooter }) {
       img.src = src;
     });
 
-    bodyEl.querySelectorAll('[data-preview-season]').forEach((btn) => {
+    bodyEl.querySelectorAll('[data-preview-phase]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        atmosphere.setSeason(btn.dataset.previewSeason);
         atmosphere.setTimePhase(btn.dataset.previewPhase);
       });
     });
