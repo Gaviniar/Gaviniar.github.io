@@ -52,38 +52,74 @@ float band(float y, vec4 bounds) {
   return smoothstep(bounds.x,bounds.y,y)*(1.-smoothstep(bounds.z,bounds.w,y));
 }
 
-// Atmospheric emission is concentrated on the lower rim of the moving folds.
-// The second band has a different altitude and wind speed.
+// Advect the folds along the arc. A strand leans towards the same
+// vanishing point as its neighbours; its foot moves with the sheet.
+float foldNoise(vec2 p) {
+  vec2 f = fract(p);
+  return noise(floor(p)+f*f*(3.-2.*f))-.5;
+}
+
 vec3 curtain(float x, float y, float base, float speed, float phase) {
-  float u = x * 22. - speed * seconds + phase;
-  float fold = noise(vec2(u, seconds * .06)) - .5;
-  float detail = noise(vec2(u * 3.6, seconds * .15)) - .5;
-  float rim = base + .042 * fold + .014 * detail + .009 * sin(3.2*u + seconds*.36);
-  float h = rim - y;
-  float beams = noise(vec2((x + h*(x-.46)*.13) * 560. + fold * 9., seconds * .22));
-  float strength = .44 + .47 * noise(vec2(u * .63, 3.)) + .11 * sin(u - seconds * .54);
-  float wave = smoothstep(-.021, .006, h) * exp(-max(h,0.) * 19.);
-  float haze = exp(-abs(h)*22.);
-  vec3 glow = mix(vec3(.14, .98, .64), vec3(.39, .50, .96), smoothstep(.018,.111,h));
-  return glow * strength * (wave * (.57 + .38*beams + .36*detail) + .28 * haze);
+  float t = seconds;
+  float u = x*19. + phase - t*speed;
+  float drift = foldNoise(vec2(u*.68,phase+t*.043));
+  float curl = u + .75*drift + .19*sin(1.8*u+t*.23);
+  float small = foldNoise(vec2(curl*2.16,t*.084+phase));
+  float ripple = foldNoise(vec2(curl*5.2,phase+t*.13));
+  float foot = base + .049*drift + .020*small + .009*sin(curl*3.1+t*.21) + .006*ripple;
+  float h = foot-y;
+  float above = max(h,0.);
+  float column = (x + (x-.49)*above*.255)*484. + 5.*drift - t*speed*2.;
+  float filaments = noise(vec2(column,phase+t*.19))-.5;
+  float folds = foldNoise(vec2(column*.20,t*.094+phase));
+  float energy = .64+.57*foldNoise(vec2(curl*.84,phase+t*.056))+.22*small;
+  float activeFold = smoothstep(.42,.86,energy+.19*folds);
+  float lengthScale = .035+.075*activeFold+.018*folds;
+  float strand = max(.12, .88+.49*filaments+.66*folds);
+  float baseLight = smoothstep(-.009,.009,h)*exp(-above/lengthScale);
+  float seam = exp(-abs(h-.007)*72.);
+  vec3 mint = mix(vec3(.21,.98,.42),vec3(.18,.91,.77),.5+drift);
+  vec3 rays = mint*(baseLight*(.68+.32*strand)+.24*seam);
+  // Diffuse red oxygen emission above the main green band. Short
+  // nitrogen flashes just below bright, rapidly folding sections.
+  float top = smoothstep(.017,.115,above);
+  float rose = .5+.5*sin(phase+u*.69+t*.085);
+  vec3 high = mix(vec3(.42,.29,.88),vec3(.90,.19,.36),rose);
+  rays = mix(rays, high*baseLight*1.32, top);
+  rays += high*.20*exp(-abs(h-.12)*13.)*activeFold*smoothstep(0.,.058,h);
+  float hem = exp(-abs(h+.004)*158.)*activeFold*activeFold;
+  rays += vec3(.91,.18,.55)*hem*.52;
+  return rays*energy*(.58+.42*strand);
 }
 
 void main() {
   vec2 p = framing.xy + uv * framing.zw;
   float x = p.x, y = p.y;
   float cover = min(1., weather.x + weather.y + weather.z);
-  float sky = 1. - smoothstep(.225, .288, y);
+  float sky = 1. - smoothstep(.243, .267, y);
   vec3 rgb = vec3(0.);
   float a = 0.;
 
-  if (y < .28 && light.z > .001) {
-    float left = .19 + .061*sin((x-.223)*8.5);
-    float right = .187 - .17 * sin((x-.529)*6.6);
-    vec3 rays = curtain(x, y, left, .18, .0) * (1.-smoothstep(.335,.453,x));
-    rays += curtain(x, y, right, -.126, 6.) * smoothstep(.49,.61,x);
-    rays += curtain(x, y, .175+.05*cos((x-.62)*13.), .116, 20.) * .53 * smoothstep(.58,.72,x);
-    rgb = rays * .46 * sky * light.z * (1.-cover);
-    a = max(rgb.g, rgb.b);
+  if (y < .28 && light.x > .001) {
+    // The original exposure already contains the Milky Way and stars.
+    // Extinction increases through the long sightline above the horizon.
+    float horizon = smoothstep(.075,.276,y);
+    float air = (.33+.38*horizon + .11*(1.-light.z))*sky*light.x;
+    vec3 airlight = mix(vec3(.006,.014,.041),vec3(.104,.159,.222),horizon*horizon);
+    rgb = airlight * air;
+    a = air;
+
+    if (light.z > .001 && cover < .999) {
+      float left = .19+.055*sin((x-.223)*8.5);
+      float right = .19-.16*sin((x-.529)*6.6);
+      vec3 rays = curtain(x, y, left, .118, 1.6)*(1.-smoothstep(.285,.438,x));
+      rays += curtain(x, y, right, -.091, 5.7)*smoothstep(.49,.613,x);
+      float lower = .18+.053*cos((x-.62)*13.);
+      rays += curtain(x, y, lower, .088, 17.4)*.62*smoothstep(.56,.719,x);
+      vec3 emission = rays*.61*sky*light.z*(1.-cover);
+      rgb += emission;
+      a = max(a,max(emission.r,max(emission.g,emission.b)));
+    }
   }
 
   // Upper wind stretches fine ice clouds into long, sparse strands.

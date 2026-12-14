@@ -26,6 +26,15 @@ function readPreference() {
   try { return localStorage.getItem(PREF); } catch { return null; }
 }
 
+// Chance per eligible ambient event, not per second.
+function hawkChance({timePhase, weather}) {
+  if (weather !== 'clear') return 0;
+  if (timePhase === 'sunrise') return .72;
+  if (timePhase === 'morning') return .61;
+  if (timePhase === 'afternoon') return .075;
+  return 0;
+}
+
 // The beds have matched loudness. Quieter nights leave space for nearby embers.
 export function mixFor({ timePhase, weather, hearthPower, wind }) {
   const night = timePhase === 'night';
@@ -179,6 +188,15 @@ export class AmbientAudioEngine {
       shelf.gain.value = 3.5;
       source.connect(shelf);
       shelf.connect(gain);
+    } else if (name === 'embers') {
+      // Tame the chirp-like resonance in the field recording without
+      // darkening the whole mix or the separate log-pop recording.
+      const dip = ctx.createBiquadFilter();
+      dip.type = 'peaking';
+      dip.frequency.value = 3600;
+      dip.Q.value = 5;
+      dip.gain.value = -14;
+      source.connect(dip).connect(gain);
     } else {
       source.connect(gain);
     }
@@ -263,6 +281,7 @@ export class AmbientAudioEngine {
     const version = this.revision;
     const buffer = await this.load(name);
     if (!buffer || !this.canPlayEvent() || version !== this.revision) return;
+    if (name === 'hawk' && !hawkChance(this.state)) return;
     const {source,gain} = this.eventNodes(buffer, pan, endPan, name);
     gain.gain.value = volume;
     source.start();
@@ -292,10 +311,11 @@ export class AmbientAudioEngine {
       this.timer = null;
       if (!this.canPlayEvent()) return;
       const {weather,timePhase} = this.state;
+      if (timePhase === 'night') return;
       const side = Math.random()-.5;
       if (!this.hasBlockingEvent()) {
         if (weather === 'rain') this.event('thunder', .29, side);
-        else if (weather === 'clear' && ['morning','afternoon'].includes(timePhase) && Math.random() < .7) {
+        else if (Math.random() < hawkChance(this.state)) {
           this.event('hawk', .095, side, -side);
         } else if (Math.random() < .28) this.event('scree', .145, side);
       }

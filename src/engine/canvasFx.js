@@ -1,3 +1,4 @@
+import { NightSky } from './nightSky.js';
 import { drawDragon } from './dragon.js';
 import { Hearth } from './hearth.js';
 import { AlpineSky } from './alpineSky.js';
@@ -113,9 +114,8 @@ export class ManorCanvasFX {
       popTimer: 4.5 + Math.random() * 5.0
     };
 
-    this.stars = [];
+    this.nightSky = new NightSky();
     this.readingStars = [];
-    this.shootingStar = null;
     this.embers = [];
     this.pokeEmbers = [];
     this.pokeFlare = 0;
@@ -162,7 +162,6 @@ export class ManorCanvasFX {
       }
     });
     this.stageObserver.observe(this.parallaxEl);
-    this.seedStars();
     this.seedReadingStars();
     this.seedEmbers();
     this.seedCampSmoke();
@@ -254,10 +253,11 @@ export class ManorCanvasFX {
     c.height = h;
     const g = c.getContext('2d');
     const lobes = [
+      { x: 0.42, y: 0.21, rx: 0.39, ry: 0.22, rgb: '208, 77, 129', a: 0.25 },
       { x: 0.34, y: 0.54, rx: 0.30, ry: 0.38, rgb: '72, 232, 184', a: 0.42 },
       { x: 0.52, y: 0.48, rx: 0.34, ry: 0.42, rgb: '88, 240, 198', a: 0.52 },
       { x: 0.68, y: 0.52, rx: 0.28, ry: 0.34, rgb: '64, 206, 192', a: 0.36 },
-      { x: 0.50, y: 0.30, rx: 0.26, ry: 0.24, rgb: '122, 178, 224', a: 0.18 }
+      { x: 0.50, y: 0.30, rx: 0.26, ry: 0.24, rgb: '163, 107, 239', a: 0.40 }
     ];
     for (const l of lobes) {
       const cx = l.x * w;
@@ -441,13 +441,6 @@ export class ManorCanvasFX {
     return 0.270 + u * 0.015;
   }
 
-  /**
-   * Safe pure-sky upper ceiling for night stars (strictly y: 0.00–0.255, above central twin peaks ny ≈ 0.260).
-   */
-  getSkyCeiling(nx) {
-    return Math.min(0.255, this.getSkylineY(nx) - 0.010);
-  }
-
   setBackdropParallax(stageParallaxY = 0, backdropVisibility = 1, ridgeClipY = null) {
     this.stageParallaxY = stageParallaxY;
     this.backdropVisibility = Math.max(0, Math.min(1, backdropVisibility));
@@ -476,6 +469,10 @@ export class ManorCanvasFX {
       hearthPower: snapshot.phaseMeta?.hearthPower ?? 0
     };
 
+    if (nextLightKey === 'night') {
+      this.nightSky.sample(this.parallaxEl.querySelector('.manor-layer.is-active'));
+    }
+    if (needReseed) this.nightSky.reset();
     this.rebuildCloudSprites(nextLightKey);
 
     if (needReseed) {
@@ -630,31 +627,6 @@ export class ManorCanvasFX {
   /* ------------------------------------------------------------------------
      SEEDING POOLS
      ------------------------------------------------------------------------ */
-  seedStars() {
-    const count = 42;
-    this.stars = [];
-    for (let i = 0; i < count; i++) {
-      const nx = 0.02 + Math.random() * 0.96;
-      const ceiling = this.getSkyCeiling(nx);
-      const ny = 0.012 + Math.random() * Math.max(0.04, ceiling - 0.012);
-      const tintPick = Math.random();
-      this.stars.push({
-        nx,
-        ny,
-        r: 0.45 + Math.random() * 0.72,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.42 + Math.random() * 1.1,
-        alpha: 0.26 + Math.random() * 0.44,
-        rgb:
-          tintPick < 0.64
-            ? '234, 244, 255'
-            : tintPick < 0.86
-              ? '254, 246, 232'
-              : '190, 230, 255'
-      });
-    }
-  }
-
   seedReadingStars() {
     // Sparse high-altitude starlight softly visible along outer & upper margins in night reading mode
     this.readingStars = Array.from({ length: 22 }, (_, i) => {
@@ -958,6 +930,15 @@ export class ManorCanvasFX {
     if (!SCENE_FEATURES.auroraFlow || skyMask <= 0.06) return;
 
     ctx.save();
+    // Preserve the depth of the sky on devices without WebGL.
+    const {y, drawH} = this.imgToScreen(0, 0);
+    const air = ctx.createLinearGradient(0, y, 0, y + .267*drawH);
+    air.addColorStop(0, 'rgba(2,4,10,.26)');
+    air.addColorStop(.88, 'rgba(19,31,45,.59)');
+    air.addColorStop(1, 'rgba(19,31,45,0)');
+    ctx.fillStyle = air;
+    ctx.fillRect(0, 0, this.width, Math.max(0, y + .267*drawH));
+
     // Clip strictly above the snow-peak skyline contour
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -996,7 +977,7 @@ export class ManorCanvasFX {
       const h = pos.drawH * v.scaleH * (0.94 + 0.12 * Math.cos(t * 0.22 + v.phase));
 
       ctx.save();
-      ctx.globalAlpha = Math.min(0.14, alpha);
+      ctx.globalAlpha = Math.min(0.32, alpha*2.4);
       ctx.translate(pos.x, pos.y);
       ctx.rotate(v.rot + Math.sin(t * 0.16 + v.phase) * 0.04);
       ctx.drawImage(this.sprites.auroraVeil, -w * 0.5, -h * 0.5, w, h);
@@ -1274,6 +1255,9 @@ export class ManorCanvasFX {
     const isLitFire = lightKey !== 'day' && hearthPower > 0.1 && stageVis > 0.04;
     this.updateFireState(dt, wind, isLitFire);
 
+    // Discard pending meteors when leaving the night sky.
+    if ((stageVis <= .45 || this.prefersReducedMotion) && this.nightSky.trails.length) this.nightSky.reset();
+
     // 1. Night / Dusk Sky: Photographic Aurora Flow + Skyline-Safe Pinpoint Stars
     if (lightKey === 'night' && weather === 'clear' && stageVis > 0.04) {
       const skyMask = stageVis;
@@ -1282,63 +1266,13 @@ export class ManorCanvasFX {
       // 1a. Ultra-soft luminance drift along native aurora arcs (zero synthetic rods)
       if (!this.sky.active) this.renderAuroraFlow(ctx, t, dt, skyMask, phaseBoost);
 
-      // 1b. Crisp pinpoint stars strictly in pure night sky (y: 0.00–0.255, above central twin peaks)
-      ctx.save();
-      for (const s of this.stars) {
-        if (s.ny > 0.255) continue;
-        const pos = this.imgToScreen(s.nx, s.ny);
-        const maxSkyY = this.imgToScreen(s.nx, 0.255).y;
-        if (pos.y < 1 || pos.y > maxSkyY || pos.x < 0 || pos.x > this.width) continue;
-        const twinkle = 0.46 + 0.54 * Math.sin(t * s.speed + s.phase);
-        const alpha = s.alpha * twinkle * skyMask * (timePhase === 'night' ? 0.78 : 0.50);
-        if (alpha <= 0.015) continue;
-        ctx.fillStyle = `rgba(${s.rgb}, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+      this.nightSky.drawStars(ctx, this, t, skyMask * phaseBoost * .44);
+      if (timePhase === 'night' && stageVis > .45 && !this.prefersReducedMotion) {
+        this.nightSky.drawMeteors(ctx, this, dt, stageVis);
       }
-
-      // 1c. Ultra-rare upper-sky shooting star strictly above skyline
-      if (timePhase === 'night' && weather === 'clear' && stageVis > 0.45) {
-        if (!this.shootingStar && Math.random() < dt * 0.032) {
-          const startNx = 0.18 + Math.random() * 0.50;
-          const startPos = this.imgToScreen(startNx, 0.025 + Math.random() * 0.080);
-          this.shootingStar = {
-            x: startPos.x,
-            y: startPos.y,
-            vx: 320 + Math.random() * 140,
-            vy: 34 + Math.random() * 24,
-            life: 0,
-            maxLife: 0.54
-          };
-        }
-        if (this.shootingStar) {
-          const st = this.shootingStar;
-          st.x += st.vx * dt;
-          st.y += st.vy * dt;
-          st.life += dt;
-          const p = 1 - st.life / st.maxLife;
-          if (p <= 0) {
-            this.shootingStar = null;
-          } else {
-            const tailX = st.x - st.vx * 0.14;
-            const tailY = st.y - st.vy * 0.14;
-            const grad = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
-            grad.addColorStop(0, `rgba(244, 250, 255, ${(p * 0.72 * stageVis).toFixed(3)})`);
-            grad.addColorStop(1, 'rgba(244, 250, 255, 0)');
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = 1.15;
-            ctx.beginPath();
-            ctx.moveTo(st.x, st.y);
-            ctx.lineTo(tailX, tailY);
-            ctx.stroke();
-          }
-        }
-      }
-      ctx.restore();
     }
 
-    // 1d. Post-Scroll Reading Continuity: Whisper-faint outer-margin starlight in night/dusk reading mode
+    // Post-Scroll Reading Continuity: Whisper-faint outer-margin starlight in night/dusk reading mode
     if (SCENE_FEATURES.readingAtmosphere && isSolidReading && lightKey === 'night' && weather !== 'rain') {
       const readMask = (1 - stageVis) * (weather === 'mist' ? 0.35 : 0.85);
       ctx.save();
