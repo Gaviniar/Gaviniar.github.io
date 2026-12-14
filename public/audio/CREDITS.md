@@ -4,7 +4,7 @@
 
 | 文件 | 作者与原始录音 | 处理 |
 | --- | --- | --- |
-| ridge.mp3 | Partiels · [Partiels_Wind_Mountain_Drome.wav](https://freesound.org/people/Partiels/sounds/688899/) | 山风，截取 6–58 秒，交叉淡化 5 秒 |
+| ridge.mp3 | Partiels · [Partiels_Wind_Mountain_Drome.wav](https://freesound.org/people/Partiels/sounds/688899/) | 山风，截取 6–58 秒，交叉淡化 5 秒。用同段山风的相邻录音替换循环末尾夹杂鸟鸣的高频，保留原有低频 |
 | embers.mp3 | Spandau · [campfire.wav](https://freesound.org/people/Spandau/sounds/40699/) | 佛蒙特州篝火，截取 82–125 秒，交叉淡化 4 秒 |
 | sparks.mp3 | Spandau · [campfire.wav](https://freesound.org/people/Spandau/sounds/40699/) | 取自同一录音的另一段木柴爆裂声 |
 | rain.mp3 | soundrecorder7 · [Light Rain](https://freesound.org/people/soundrecorder7/sounds/167034/) | 小雨，截取 0.7–25.7 秒，交叉淡化 2 秒 |

@@ -6,7 +6,9 @@ const GROUP = { sparks: 'embers', thunder: 'rain', roar: 'ridge', hawk: 'ridge',
 // Each bank holds one loop and its related one-shots. The first line contains
 // ordered {clipName: byteLength} entries followed by the original MP3 bytes.
 async function fetchBank(group) {
-  const response = await fetch('./audio/' + group + '.bank');
+  // Refresh the previously cached wind recording with embedded bird calls.
+  const file = group === 'ridge' ? 'ridge.bank?v=2' : group + '.bank';
+  const response = await fetch('./audio/' + file);
   if (!response.ok) throw new Error('Audio ' + response.status);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const end = bytes.indexOf(10);
