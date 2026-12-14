@@ -4,8 +4,8 @@
 
 | 文件 | 作者与原始录音 | 处理 |
 | --- | --- | --- |
-| ridge.mp3 | Partiels · [Partiels_Wind_Mountain_Drome.wav](https://freesound.org/people/Partiels/sounds/688899/) | 山风，截取 6–58 秒，交叉淡化 5 秒。用同段山风的相邻录音替换循环末尾夹杂鸟鸣的高频，保留原有低频 |
-| embers.mp3 | Spandau · [campfire.wav](https://freesound.org/people/Spandau/sounds/40699/) | 佛蒙特州篝火，截取 82–125 秒，交叉淡化 4 秒 |
+| ridge.mp3 | kyles · [mountain wind heavy strong gusts Swiss Alps.flac](https://freesound.org/people/kyles/sounds/454092/) | 瑞士阿尔卑斯山阵风，截取 123–169 秒和 2–41 秒，交叉淡化 6 秒。以原速的 90% 播放，抑制突发低频，循环处淡化 7 秒 |
+| embers.mp3 | Spandau · [campfire.wav](https://freesound.org/people/Spandau/sounds/40699/) | 佛蒙特州篝火，选用前 60 秒中木柴轻响清晰的片段，避开较大的爆裂声。以原速的 93.75% 播放，降低间隙中的嘶声并交叉淡化衔接 |
 | sparks.mp3 | Spandau · [campfire.wav](https://freesound.org/people/Spandau/sounds/40699/) | 取自同一录音的另一段木柴爆裂声 |
 | rain.mp3 | soundrecorder7 · [Light Rain](https://freesound.org/people/soundrecorder7/sounds/167034/) | 小雨，截取 0.7–25.7 秒，交叉淡化 2 秒 |
 | hawk.mp3 | TRP · [210227 Red Tailed Hawk](https://freesound.org/people/TRP/sounds/616926/) | 红尾鵟鸣叫，节选并加入山谷回响 |

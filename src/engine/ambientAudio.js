@@ -1,14 +1,13 @@
 // Local CC0 field recordings. See public/audio/CREDITS.md for sources.
 const PREF = 'gavin.alpine.sound';
+const BANK_VERSION = { ridge: '?v=3', embers: '?v=3' };
 const TRACKS = ['ridge', 'embers', 'rain'];
 const GROUP = { sparks: 'embers', thunder: 'rain', roar: 'ridge', hawk: 'ridge', scree: 'ridge' };
 
 // Each bank holds one loop and its related one-shots. The first line contains
 // ordered {clipName: byteLength} entries followed by the original MP3 bytes.
 async function fetchBank(group) {
-  // Refresh the previously cached wind recording with embedded bird calls.
-  const file = group === 'ridge' ? 'ridge.bank?v=2' : group + '.bank';
-  const response = await fetch('./audio/' + file);
+  const response = await fetch('./audio/' + group + '.bank' + (BANK_VERSION[group] || ''));
   if (!response.ok) throw new Error('Audio ' + response.status);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const end = bytes.indexOf(10);
@@ -45,7 +44,7 @@ export function mixFor({ timePhase, weather, hearthPower, wind }) {
   const shelter = weather === 'mist' ? .68 : weather === 'snow' ? 1.23 : rain ? .69 : 1;
   return {
     ridge: breeze * shelter * (.52 + .48 * Math.min(2, wind)),
-    embers: hearthPower * (night ? .165 : .31) * (rain ? .35 : 1),
+    embers: hearthPower * (night ? .115 : .31) * (rain ? .35 : 1),
     rain: rain ? (night ? .145 : .27) : 0
   };
 }
@@ -190,15 +189,6 @@ export class AmbientAudioEngine {
       shelf.gain.value = 3.5;
       source.connect(shelf);
       shelf.connect(gain);
-    } else if (name === 'embers') {
-      // Tame the chirp-like resonance in the field recording without
-      // darkening the whole mix or the separate log-pop recording.
-      const dip = ctx.createBiquadFilter();
-      dip.type = 'peaking';
-      dip.frequency.value = 3600;
-      dip.Q.value = 5;
-      dip.gain.value = -14;
-      source.connect(dip).connect(gain);
     } else {
       source.connect(gain);
     }
