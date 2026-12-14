@@ -183,7 +183,6 @@ export class AtmosphereController {
     const snap = this.getSnapshot();
     const html = document.documentElement;
     html.dataset.time = snap.timePhase;
-    html.dataset.lightKey = snap.lightKey;
     html.dataset.weather = snap.weather;
     html.dataset.tone = snap.phaseMeta.tone;
     html.style.setProperty('--hearth-power', String(snap.phaseMeta.hearthPower));

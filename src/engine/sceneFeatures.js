@@ -14,9 +14,9 @@ export const SCENE_FEATURES = {
   soaringDragon: false,
 
   // Refined photographic living-world atmosphere (restrained, non-looping, mobile-friendly)
-  // Ultra-soft luminance waves drifting along the native alpine-night.webp aurora bands
+  // Northern lights with a softer Canvas fallback when WebGL2 is unavailable
   auroraFlow: true,
-  // Glacial, feather-soft vapor motion strictly inside the lower-mid valley cloud chasm
+  // Layered vapour behind the valley ridges, with a Canvas fallback
   cloudShimmer: true,
   // Rare hidden easter egg: distant ancient dragon silhouette weaving through peaks & cloud mist
   distantDragon: true,
@@ -29,7 +29,7 @@ export const SCENE_FEATURES = {
   campfireEnhance: true,
   // Interactive easter egg: click/tap the campfire to stir up a warm burst of sparks
   campfirePoke: true,
-  // One-time-per-session 1.8s restrained opening push-in & title reveal (clears transform after)
+  // One-time title reveal. Keep the mountain backdrop stationary.
   openingPushIn: true,
   // Soft layered cloud-mist scroll transition replacing the flat vector SVG ridge silhouette
   cloudScrollTransition: true,
@@ -54,18 +54,13 @@ export const SCENE_ANCHORS = {
   framing: {
     desktopPosX: 0.50,
     squarePosX: 0.39,
-    portraitPosX: 0.335,
+    portraitPosX: 0.31,
     squareAspectMax: 1.15,
     portraitAspectMax: 0.85
   },
 
   // Bottom-left cliff stone campfire pit & nearby surfaces catching dynamic warm firelight
   campfire: { nx: 0.3080, ny: 0.9164 },
-  campfireBounce: {
-    leftRock: { nx: 0.278, ny: 0.922, rx: 0.036, ry: 0.052, rot: -0.28 },
-    stoneRim: { nx: 0.312, ny: 0.934, rx: 0.044, ry: 0.030, rot: 0.04 },
-    dragonbornRim: { nx: 0.342, ny: 0.876, rx: 0.028, ry: 0.056, rot: 0.16 }
-  },
 
   // Golden-hour (sunrise / sunset) solar disc center
   sun: { nx: 0.1273, ny: 0.2273 },

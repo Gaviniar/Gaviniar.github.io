@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="./summit.svg" type="image/svg+xml" />
   <title>Gavin's Blog</title>
   <meta name="description" content="Gavin's Blog — 小舟从此逝，江海寄余生。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,15 +53,10 @@
     <!-- Layer 3: Subtle tactile paper / film micro-grain overlay (~2.5% opacity on solid canvas) -->
     <div class="atmosphere-paper-grain"></div>
 
-    <!-- Layer 3b: Whisper-faint distant alpine silhouette horizon for scrolled reading-area continuity -->
-    <div class="reading-alpine-horizon" aria-hidden="true">
-      <svg class="reading-horizon-svg" viewBox="0 0 1440 260" preserveAspectRatio="none" focusable="false">
-        <path class="reading-peak-far" d="M0,186 L68,142 L134,158 L218,108 L292,134 L384,96 L466,138 L552,118 L636,144 L728,92 L808,118 L896,84 L986,126 L1082,102 L1178,136 L1272,94 L1358,132 L1440,114 L1440,260 L0,260 Z" />
-        <path class="reading-peak-near" d="M0,214 L92,172 L182,194 L276,148 L368,184 L462,166 L568,196 L674,178 L774,154 L872,188 L972,160 L1076,192 L1182,150 L1286,178 L1374,162 L1440,182 L1440,260 L0,260 Z" />
-      </svg>
-    </div>
+    <!-- Reuse the current scene's distant peaks in the reading margins. -->
+    <div class="reading-alpine-horizon" aria-hidden="true"></div>
 
-    <!-- Layer 4: Fixed 60fps Living Weather & Seasonal Particles (runs continuously across Home & all inner pages) -->
+    <!-- Layer 4: Foreground weather, campfire and distant flight -->
     <canvas id="atmosphere-canvas"></canvas>
   </div>
 
@@ -86,7 +82,10 @@
         <span class="brand-name">Gavin's Blog</span>
       </a>
 
-      <nav class="dock-nav" aria-label="主导航">
+      <button type="button" id="nav-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="主导航">
+        <svg viewBox="0 0 20 20" width="19" height="19" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>
+      </button>
+      <nav id="main-nav" class="dock-nav" aria-label="主导航">
         <a href="#/" class="nav-link" data-nav="home">首页</a>
         <a href="#/posts" class="nav-link" data-nav="posts">文章</a>
         <a href="#/notes" class="nav-link" data-nav="notes">动态</a>
@@ -111,7 +110,7 @@
           </span>
         </button>
 
-        <button type="button" class="zen-btn" id="zen-toggle" title="隐藏文字，仅查看背景">
+        <button type="button" class="zen-btn" id="zen-toggle" aria-label="纯背景" title="隐藏文字，仅查看背景">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
             <path d="M1.5 8C3.2 4.8 5.4 3.5 8 3.5C10.6 3.5 12.8 4.8 14.5 8C12.8 11.2 10.6 12.5 8 12.5C5.4 12.5 3.2 11.2 1.5 8Z" stroke="currentColor" stroke-width="1.25"/>
             <circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.25"/>

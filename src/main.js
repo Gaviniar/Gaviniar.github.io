@@ -134,6 +134,31 @@ function setupCampfirePokeInteraction() {
    ATMOSPHERE CONTROLLER UI & SYNC
    ========================================================================== */
 function renderAtmosphereControls() {
+  const navButton = document.getElementById('nav-toggle');
+  const nav = document.getElementById('main-nav');
+  const dock = document.getElementById('glass-dock');
+  const closeNav = () => navButton.setAttribute('aria-expanded', 'false');
+  navButton.addEventListener('click', () => {
+    const open = navButton.getAttribute('aria-expanded') !== 'true';
+    setAtmoOpen(false);
+    navButton.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', e => {
+    if (!navButton.contains(e.target)) closeNav();
+  });
+  document.addEventListener('focusin', e => {
+    if (!nav.contains(e.target) && e.target !== navButton) closeNav();
+  });
+  window.addEventListener('hashchange', () => {
+    closeNav();
+    if (document.body.classList.contains('is-zen')) setZen(false);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && navButton.getAttribute('aria-expanded') === 'true') {
+      closeNav();
+      navButton.focus();
+    }
+  });
   timePillsEl.innerHTML = TIME_PHASES.map(
     (p) => `
       <button type="button" class="atmo-pill" data-time-pick="${p.id}" title="${p.range} 北京时间">
@@ -200,11 +225,15 @@ function renderAtmosphereControls() {
   const setZen = (enabled) => {
     const rootStyle = document.documentElement.style;
     if (enabled) clearOpeningIntro();
+    dock.inert = enabled;
+    appRoot.inert = enabled;
+    document.getElementById('wallpaper-corner-bar').inert = enabled;
     document.body.classList.toggle('is-zen', enabled);
     if (enabled) {
       setAtmoOpen(false);
       document.body.classList.remove('is-scrolling-stage');
       zenRestoreBar.removeAttribute('hidden');
+      zenExitBtn.focus({ preventScroll: true });
       rootStyle.setProperty('--stage-vis', '1');
       rootStyle.setProperty('--stage-y', '0px');
       rootStyle.setProperty('--ridge-y', '0px');
@@ -213,6 +242,11 @@ function renderAtmosphereControls() {
       ambientAudio?.updateAtmosphere(null, 1);
     } else {
       zenRestoreBar.setAttribute('hidden', '');
+      if (document.body.classList.contains('home-scrolled') || !document.body.classList.contains('route-home')) {
+        zenToggle.focus({ preventScroll: true });
+      } else {
+        whisperToggle.focus({ preventScroll: true });
+      }
       if (document.body.classList.contains('route-home')) {
         window.dispatchEvent(new Event('scroll'));
       } else {
@@ -499,7 +533,7 @@ function renderHomeView() {
     const stageEl = document.getElementById('home-stage');
     if (stageEl) {
       const targetTop = Math.max(0, stageEl.getBoundingClientRect().top + window.scrollY - 64);
-      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      window.scrollTo({ top: targetTop, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   });
 
@@ -526,11 +560,12 @@ function renderHomeView() {
 /* ==========================================================================
    FIREWATCH 60FPS MULTI-LAYER PARALLAX ENGINE (HOME ROUTE)
    - Fixed Layer (0.00x): 60fps weather particles & post-hero top header
-   - Slow Layer  (0.35x): 12-scene manor painting + subtle depth softening
+   - Slow Layer  (0.35x): native-resolution alpine panorama
    - Mid Layer   (0.60x): Floating serif masthead ("Gavin's Blog" + poetic verse)
    - Front Layer (1.00x): SVG alpine ridge & pine silhouette rising into warm paper-grain canvas + centered journal
    ========================================================================== */
 function setupHomeScrollChoreography() {
+  const hero = appRoot.querySelector('.wallpaper-hero');
   const rootStyle = document.documentElement.style;
   let rafPending = false;
 
@@ -551,27 +586,28 @@ function setupHomeScrollChoreography() {
 
   const applyScrollFrame = () => {
     rafPending = false;
-    const vh = Math.max(520, window.innerHeight);
+    if (!hero.isConnected) return;
+    const vh = hero.offsetHeight || window.innerHeight;
     const y = Math.max(0, window.scrollY);
     const isZen = document.body.classList.contains('is-zen');
 
     // Normalized scroll progress across opening landscape (0 -> 1 over ~88% vh)
     const scrollP = Math.min(1, y / (vh * 0.88));
     // Slow parallax layer (0.35x upward drift of the manor painting)
-    const stageDriftY = isZen ? 0 : -(y * 0.35);
+    const stageDriftY = isZen || canvasFX?.prefersReducedMotion ? 0 : -Math.round(y * 0.35);
     // Mid-speed floating layer (0.60x upward drift of title & poetic verse)
     const mastheadDriftY = -(y * 0.60);
     // Foreground ridge curtain rises smoothly at 1.05x scroll speed from top: 100svh, clamping once it covers the viewport
     const ridgeDriftY = isZen ? 0 : Math.max(-(vh * 1.28), -(y * 1.05));
     // Once the ridge curtain has swept past the top of the screen, gently fade out painting & hearth FX
-    const rawVis = 1 - Math.max(0, y - vh * 0.68) / (vh * 0.36);
+    const rawVis = 1 - Math.max(0, y - vh * 0.62) / (vh * 0.28);
     const backdropVis = isZen ? 1 : Math.max(0, Math.min(1, rawVis));
     // Top minimal navigation gently fades in once ridge enters upper third
-    const navP = Math.min(1, Math.max(0, (y - vh * 0.48) / (vh * 0.26)));
+    const navP = Math.min(1, Math.max(0, (y / vh - 0.36) / 0.22));
     // Title fades gracefully as it floats upwards
     const heroP = Math.max(0, 1 - y / (vh * 0.52));
     // Top-right whisper trigger hands off smoothly to top nav
-    const whisperP = Math.max(0, 1 - y / (vh * 0.32));
+    const whisperP = Math.max(0, 1 - y / (vh * 0.42));
 
     rootStyle.setProperty('--scroll-p', scrollP.toFixed(4));
     rootStyle.setProperty('--stage-y', `${stageDriftY.toFixed(1)}px`);
@@ -590,6 +626,9 @@ function setupHomeScrollChoreography() {
     if (scrollingStage) clearOpeningIntro();
     document.body.classList.toggle('is-scrolling-stage', scrollingStage);
     document.body.classList.toggle('home-scrolled', navP > 0.14);
+    if (navP === 0 && !document.body.classList.contains('is-atmo-open')) {
+      document.getElementById('nav-toggle').setAttribute('aria-expanded','false');
+    }
 
     if (y < 24) {
       revealBlocks().forEach((el) => el.classList.remove('is-revealed'));
@@ -778,6 +817,7 @@ function renderArticleView(slug) {
         <aside class="article-rail" aria-label="文章章节索引">
           <a href="#/posts" class="rail-back">← 返回全部文章</a>
 
+          <button type="button" class="toc-toggle" aria-controls="toc-list" aria-expanded="false">文章目录</button>
           <div class="rail-progress-wrap">
             <div class="rail-progress-meta">
               <span>阅读进度</span>
@@ -883,11 +923,17 @@ function setupArticleInteractions(post) {
     });
   });
 
+  const tocButton = appRoot.querySelector('.toc-toggle');
+  tocButton.addEventListener('click', () => {
+    const expanded = tocButton.getAttribute('aria-expanded') === 'true';
+    tocButton.setAttribute('aria-expanded', String(!expanded));
+  });
   appRoot.querySelectorAll('[data-toc-id]').forEach((link) => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
+      tocButton.setAttribute('aria-expanded', 'false');
       const target = document.getElementById(link.dataset.tocId);
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target) target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
     });
   });
 
@@ -1054,6 +1100,8 @@ function renderAboutView() {
 function updateActiveNav(routeKey) {
   document.querySelectorAll('[data-nav]').forEach((el) => {
     el.classList.toggle('is-active', el.dataset.nav === routeKey);
+    if (el.dataset.nav === routeKey) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
   });
 }
 
@@ -1164,22 +1212,25 @@ function boot() {
   setupAmbientAudioControls();
 
   backdropManager = new BackdropManager(slotA, slotB);
-  canvasFX = new ManorCanvasFX(canvasEl, parallaxEl);
-  window.__MANOR_FX__ = canvasFX;
-  setupCampfirePokeInteraction();
-
   atmosphere = new AtmosphereController((snap) => {
     syncAtmosphereHUD(snap);
-    canvasFX.updateState(snap);
-    backdropManager.update(snap.timePhase);
+    // Sync the sky to the decoded panorama, including after rapid phase changes.
+    backdropManager.update(snap.timePhase).then(() => {
+      const latest = atmosphere.getSnapshot();
+      if (backdropManager.currentKey === latest.lightKey) canvasFX.updateState(latest);
+    });
     ambientAudio?.updateAtmosphere(snap);
   });
 
-  atmosphere.start();
+  // Start the large photograph request before compiling the atmosphere shaders.
   const initialSnap = atmosphere.getSnapshot();
+  backdropManager.update(initialSnap.timePhase);
+  canvasFX = new ManorCanvasFX(canvasEl, parallaxEl);
+  window.__MANOR_FX__ = canvasFX;
+  setupCampfirePokeInteraction();
+  atmosphere.start();
   syncAtmosphereHUD(initialSnap);
   canvasFX.updateState(initialSnap);
-  backdropManager.update(initialSnap.timePhase);
   ambientAudio?.updateAtmosphere(initialSnap, 1);
   canvasFX.start();
 

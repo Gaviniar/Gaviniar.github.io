@@ -31,58 +31,57 @@ export class BackdropManager {
     this.slots = [slotA, slotB];
     this.activeIdx = 0;
     this.currentKey = '';
-    this.preloaded = new Set();
+    this.fade = null;
     this.requestSeq = 0;
-  }
-
-  preloadImage(src) {
-    if (this.preloaded.has(src)) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      const img = new Image();
-      const done = () => {
-        this.preloaded.add(src);
-        resolve();
-      };
-      img.onload = () => {
-        if (typeof img.decode === 'function') {
-          img.decode().then(done, done);
-        } else {
-          done();
-        }
-      };
-      img.onerror = resolve;
-      img.src = src;
-    });
+    this.pendingKey = '';
   }
 
   async update(timePhase) {
     const lightKey = getLightKeyForPhase(timePhase);
     document.documentElement.dataset.artMode = 'native';
-    document.documentElement.dataset.lightKey = lightKey;
+    if (!this.currentKey) document.documentElement.dataset.lightKey = lightKey;
 
+    this.phase = timePhase;
+    if (lightKey === this.pendingKey) return;
     if (lightKey === this.currentKey && this.slots[this.activeIdx].classList.contains('is-active')) {
+      this.slots[this.activeIdx].dataset.phase = timePhase;
+      if (this.pendingKey) {
+        this.pendingKey = '';
+        this.requestSeq++;
+      }
       return;
     }
 
     const seq = ++this.requestSeq;
     const src = getBackdropSrc(lightKey);
-    await this.preloadImage(src);
-    if (seq !== this.requestSeq) return; // superseded by newer switch
-
-    const nextIdx = this.activeIdx === 0 ? 1 : 0;
+    this.pendingKey = lightKey;
+    // Keep the previous master opaque until its replacement has decoded.
+    // A rapid series of switches may reuse a slot only after the fade finishes.
+    if (this.fade) await this.fade.finished.catch(() => {});
+    if (seq !== this.requestSeq) return;
+    const nextIdx = 1 - this.activeIdx;
     const nextSlot = this.slots[nextIdx];
     const prevSlot = this.slots[this.activeIdx];
-
+    nextSlot.fetchPriority = 'high';
     nextSlot.src = src;
-
-    requestAnimationFrame(() => {
-      if (seq !== this.requestSeq) return;
-      this.currentKey = lightKey;
-      nextSlot.classList.add('is-active');
-      prevSlot.classList.remove('is-active');
-      this.activeIdx = nextIdx;
-    });
+    try {
+      await nextSlot.decode();
+    } catch {
+      if (seq === this.requestSeq) this.pendingKey = '';
+      return;
+    }
+    if (seq !== this.requestSeq) return;
+    this.pendingKey = '';
+    document.documentElement.dataset.lightKey = lightKey;
+    document.documentElement.style.setProperty('--reading-scene', 'url("' + nextSlot.src + '")');
+    prevSlot.after(nextSlot);
+    nextSlot.dataset.phase = this.phase;
+    nextSlot.classList.add('is-active');
+    prevSlot.classList.remove('is-active');
+    this.fade = this.currentKey && !matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? nextSlot.animate([{opacity: 0}, {opacity: 1}], { duration: 1050, easing: 'ease-in-out' })
+      : null;
+    this.currentKey = lightKey;
+    this.activeIdx = nextIdx;
   }
 }

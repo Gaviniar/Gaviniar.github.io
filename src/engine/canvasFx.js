@@ -1,3 +1,6 @@
+import { drawDragon } from './dragon.js';
+import { Hearth } from './hearth.js';
+import { AlpineSky } from './alpineSky.js';
 /**
  * High-Altitude 21:9 Photographic Atmospheric & Weather Canvas Engine
  *
@@ -44,54 +47,28 @@ function evalPolyline(points, u) {
 // Curated distant alpine valley corridors where an ancient dragon weaves between peaks & cloud mist
 const DRAGON_CORRIDORS = [
   {
-    // Corridor 0: Central-right peak pass (desktop scenic vista)
     points: [
-      { nx: 0.44, ny: 0.368 },
-      { nx: 0.54, ny: 0.308 },
-      { nx: 0.64, ny: 0.334 },
-      { nx: 0.74, ny: 0.314 },
-      { nx: 0.85, ny: 0.392 }
+      {nx:.406,ny:.30}, {nx:.479,ny:.221}, {nx:.548,ny:.304},
+      {nx:.616,ny:.233}, {nx:.697,ny:.18}, {nx:.825,ny:.32}
     ],
-    duration: 28,
-    scaleStart: 0.92,
-    scaleEnd: 0.66,
-    occlusions: [
-      { u: 0.40, sigma: 0.075, depth: 0.82 },
-      { u: 0.72, sigma: 0.080, depth: 0.70 }
-    ]
+    duration: 29, scaleStart: 1.08, scaleEnd: .62,
+    occlusions: [{u:.42,sigma:.064,depth:.53}]
   },
   {
-    // Corridor 1: Left-center cloud sea pass (visible on BOTH desktop and portrait mobile 33.5% crop)
     points: [
-      { nx: 0.24, ny: 0.362 },
-      { nx: 0.315, ny: 0.316 },
-      { nx: 0.382, ny: 0.336 },
-      { nx: 0.448, ny: 0.314 },
-      { nx: 0.535, ny: 0.402 }
+      {nx:.234,ny:.346}, {nx:.297,ny:.262}, {nx:.339,ny:.315},
+      {nx:.381,ny:.221}, {nx:.451,ny:.194}, {nx:.55,ny:.32}
     ],
-    duration: 26,
-    scaleStart: 0.86,
-    scaleEnd: 0.64,
-    occlusions: [
-      { u: 0.49, sigma: 0.082, depth: 0.84 }
-    ]
+    duration: 25, scaleStart: .83, scaleEnd: 1.07,
+    occlusions: [{u:.38,sigma:.06,depth:.48}]
   },
   {
-    // Corridor 2: Far high ridge patrol right-to-left disappearing into left cloud horizon
     points: [
-      { nx: 0.78, ny: 0.332 },
-      { nx: 0.66, ny: 0.288 },
-      { nx: 0.55, ny: 0.316 },
-      { nx: 0.44, ny: 0.296 },
-      { nx: 0.31, ny: 0.374 }
+      {nx:.692,ny:.325}, {nx:.585,ny:.20}, {nx:.499,ny:.288},
+      {nx:.410,ny:.242}, {nx:.322,ny:.185}, {nx:.224,ny:.359}
     ],
-    duration: 32,
-    scaleStart: 0.78,
-    scaleEnd: 0.58,
-    occlusions: [
-      { u: 0.36, sigma: 0.075, depth: 0.78 },
-      { u: 0.68, sigma: 0.085, depth: 0.80 }
-    ]
+    duration: 31, scaleStart: .72, scaleEnd: 1.06,
+    occlusions: [{u:.42,sigma:.072,depth:.53}]
   }
 ];
 
@@ -100,11 +77,16 @@ export class ManorCanvasFX {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.parallaxEl = parallaxEl;
+    this.sky = new AlpineSky(parallaxEl);
+    this.sky.canvas.addEventListener('webglcontextrestored', () => {
+      if (this.prefersReducedMotion) this.render(0, 0);
+    });
+    this.activePhoto = null;
+    this.hearth = new Hearth();
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.isCompactViewport = Math.min(this.width, this.height) <= 640;
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.isCompactViewport ? 1.5 : 2);
     this.prefersReducedMotion = Boolean(
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
@@ -149,8 +131,8 @@ export class ManorCanvasFX {
     this.dragon = null;
     this.dragonCooldown = 55 + Math.random() * 40;
     this.dragonCanvas = document.createElement('canvas');
-    this.dragonCanvas.width = 180;
-    this.dragonCanvas.height = 110;
+    this.dragonCanvas.width = 432;
+    this.dragonCanvas.height = 432;
     this.dragonCtx = this.dragonCanvas.getContext('2d');
 
     // Pre-baked soft organic textures (zero flat circles or hard edges)
@@ -166,8 +148,20 @@ export class ManorCanvasFX {
     this.rafId = null;
     this.running = false;
     this.lastTs = 0;
+    this.sceneTime = 0;
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', e => {
+      this.prefersReducedMotion = e.matches;
+      this.stop();
+      this.start();
+    });
 
     this.resize();
+    this.stageObserver = new ResizeObserver(() => {
+      if (this.width !== this.parallaxEl.clientWidth || this.height !== this.parallaxEl.clientHeight) {
+        this.resize();
+      }
+    });
+    this.stageObserver.observe(this.parallaxEl);
     this.seedStars();
     this.seedReadingStars();
     this.seedEmbers();
@@ -350,20 +344,23 @@ export class ManorCanvasFX {
   }
 
   resize() {
-    const prevCompact = this.isCompactViewport;
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
+    // The fixed stage excludes the desktop scrollbar. Use its actual box so
+    // the local light map and hearth never slip relative to the photo.
+    this.width = this.parallaxEl.clientWidth || window.innerWidth;
+    this.height = this.parallaxEl.clientHeight || window.innerHeight;
     this.isCompactViewport = Math.min(this.width, this.height) <= 640;
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.isCompactViewport ? 1.5 : 2);
+    const maxDpr = Math.sqrt(4800000 / Math.max(1,this.width*this.height));
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.isCompactViewport ? 1.5 : 2, maxDpr);
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    if (prevCompact !== this.isCompactViewport && this.particles.length) {
+    if (this.particles.length) {
       this.seedWeatherParticles();
     }
+    if (this.running && this.prefersReducedMotion) this.render(0, 0);
   }
 
   /**
@@ -420,7 +417,7 @@ export class ManorCanvasFX {
 
     const posX = this.getBackdropPosX();
     const offsetX = (vw - drawW) * posX - this.pointer.x * shiftX;
-    const offsetY = (vh - drawH) * 0.5 - this.pointer.y * shiftY + this.stageParallaxY;
+    const offsetY = (vh - drawH) * 0.97 - this.pointer.y * shiftY + this.stageParallaxY;
     return {
       x: offsetX + nx * drawW,
       y: offsetY + ny * drawH,
@@ -454,6 +451,7 @@ export class ManorCanvasFX {
     this.stageParallaxY = stageParallaxY;
     this.backdropVisibility = Math.max(0, Math.min(1, backdropVisibility));
     this.ridgeClipY = ridgeClipY == null ? this.height + 40 : ridgeClipY;
+    if (this.running && this.prefersReducedMotion) this.render(0, 0);
   }
 
   updateState(snapshot) {
@@ -481,6 +479,7 @@ export class ManorCanvasFX {
 
     if (needReseed) {
       this.seedWeatherParticles();
+      if (this.running && this.prefersReducedMotion) this.render(0, 0);
     }
   }
 
@@ -539,7 +538,7 @@ export class ManorCanvasFX {
   }
 
   isNearCampfire(clientX, clientY) {
-    if (!SCENE_FEATURES.campfirePoke) return false;
+    if (!SCENE_FEATURES.campfirePoke || this.prefersReducedMotion) return false;
     if (this.state.lightKey === 'day' || this.state.hearthPower <= 0.1) return false;
     const isZen = document.body.classList.contains('is-zen');
     const stageVis = isZen ? 1 : this.backdropVisibility;
@@ -592,13 +591,14 @@ export class ManorCanvasFX {
     if (typeof corridorIdx === 'number' && corridorIdx >= 0 && corridorIdx < DRAGON_CORRIDORS.length) {
       idx = corridorIdx;
     } else if (isPortrait) {
-      // On portrait phones, pick Corridor 1 (visible across x: 0.27..0.47) 75% of the time
+      // Both routes cross the portrait crop.
       idx = Math.random() < 0.75 ? 1 : 2;
     } else {
       idx = Math.floor(Math.random() * DRAGON_CORRIDORS.length);
     }
 
     const c = DRAGON_CORRIDORS[idx];
+    const glide = Math.random() > .4;
     const startPt = c.points[0];
     const endPt = c.points[c.points.length - 1];
     this.dragon = {
@@ -606,11 +606,15 @@ export class ManorCanvasFX {
       corridor: c,
       dir: endPt.nx >= startPt.nx ? 1 : -1,
       u: 0,
+      time: 0,
       duration: c.duration * (0.9 + Math.random() * 0.22),
       flapPhase: Math.random() * Math.PI * 2,
       glideClock: 0,
-      glideDuration: 4.5 + Math.random() * 3.2,
-      glideState: Math.random() > 0.4 ? 'glide' : 'flap',
+      amplitude: glide ? .095 : .88,
+      glideDuration: glide ? 4.5 + Math.random() * 3.2 : 3.6,
+      glideState: glide ? 'glide' : 'flap',
+      pitch: 0,
+      bank: .25,
       altSeed: Math.random() * Math.PI * 2
     };
   }
@@ -733,17 +737,19 @@ export class ManorCanvasFX {
   }
 
   seedCloudShimmers() {
-    // 6 glacial, ultra-low-opacity vapor veils strictly inside the lower-mid cloud chasm (y: 0.56..0.77)
-    this.cloudShimmers = Array.from({ length: 6 }, (_, i) => ({
-      variant: i % 3,
-      nx: 0.12 + (i / 6) * 0.82,
-      ny: 0.57 + (i % 3) * 0.065 + Math.random() * 0.035,
-      wScale: 0.22 + Math.random() * 0.12,
-      speed: 0.0022 + Math.random() * 0.0020,
-      alpha: 0.052 + Math.random() * 0.034,
-      phase: Math.random() * Math.PI * 2,
-      period: 29 + i * 7
-    }));
+    // Canvas fallback. Each band wraps locally with a feathered entrance.
+    const bands = [
+      { from: .08, to: .34, y: .325, speed: .0014, width: .085, height: .055 },
+      { from: .205, to: .467, y: .446, speed: .0030, width: .125, height: .098 },
+      { from: .342, to: .642, y: .625, speed: .0052, width: .147, height: .146 },
+      { from: .16, to: .775, y: .726, speed: .0077, width: .185, height: .124 }
+    ];
+    this.cloudShimmers = bands.flatMap((band, layer) =>
+      Array.from({length: 6}, (_, i) => ({
+        ...band, variant: (i+layer)%3, progress: (i+Math.random())/6,
+        offset: Math.random()*Math.PI*2, alpha: .19+Math.random()*.25
+      }))
+    );
   }
 
   seedCloudDrifts() {
@@ -837,7 +843,7 @@ export class ManorCanvasFX {
           kind: 'rain-far',
           x: Math.random() * (this.width + 320) - 160,
           y: Math.random() * this.height,
-          len: 14 + Math.random() * 14,
+          len: 6 + Math.random() * 10,
           speed: 620 + Math.random() * 280,
           width: 0.62 + Math.random() * 0.28,
           alpha: 0.13 + Math.random() * 0.14
@@ -848,10 +854,10 @@ export class ManorCanvasFX {
           kind: 'rain-near',
           x: Math.random() * (this.width + 380) - 190,
           y: Math.random() * this.height,
-          len: 28 + Math.random() * 32,
+          len: 14 + Math.random() * 19,
           speed: 920 + Math.random() * 440,
           width: 0.92 + Math.random() * 0.50,
-          alpha: 0.26 + Math.random() * 0.26
+          alpha: 0.16 + Math.random() * 0.19
         });
       }
       return;
@@ -891,14 +897,23 @@ export class ManorCanvasFX {
   }
 
   scheduleLoop() {
+    // Carry the remainder across frames on displays that aren't multiples of 30 Hz.
+    let nextFrame = this.lastTs;
     const loop = (ts) => {
       if (!this.running || document.hidden) {
         this.rafId = null;
         return;
       }
-      const dt = Math.min((ts - this.lastTs) / 1000, 0.05);
+      const interval = this.backdropVisibility < .04 ? 1000/15 : 1000/30;
+      if (ts < nextFrame - 1) {
+        this.rafId = requestAnimationFrame(loop);
+        return;
+      }
+      const dt = Math.min((ts - this.lastTs) / 1000, 0.1);
       this.lastTs = ts;
-      this.render(ts / 1000, dt);
+      nextFrame = Math.max(nextFrame + interval, ts + interval*.5);
+      this.sceneTime += dt;
+      this.render(this.sceneTime, dt);
       this.rafId = requestAnimationFrame(loop);
     };
     this.rafId = requestAnimationFrame(loop);
@@ -1106,8 +1121,8 @@ export class ManorCanvasFX {
    * Rendered solidly into an offscreen buffer first, then composited once at unified atmospheric
    * alpha — zero wing/torso overlap seams, fading naturally in and out of distant peak mist.
    */
-  renderDistantDragon(ctx, t, dt, lightKey, weather, stageVis) {
-    if (!SCENE_FEATURES.distantDragon) return;
+  renderDistantDragon(ctx, dt, lightKey, weather, stageVis) {
+    if (!SCENE_FEATURES.distantDragon || this.prefersReducedMotion) return;
     if (stageVis < 0.25 || weather === 'rain' || weather === 'mist') return;
 
     if (!this.dragon) {
@@ -1119,6 +1134,7 @@ export class ManorCanvasFX {
     }
 
     const d = this.dragon;
+    d.time += dt;
     d.u += dt / d.duration;
     if (d.u >= 1) {
       this.dragon = null;
@@ -1134,13 +1150,16 @@ export class ManorCanvasFX {
         d.glideState === 'glide' ? 4.2 + Math.random() * 3.6 : 3.2 + Math.random() * 2.4;
     }
 
-    // Heavy, unhurried ancient-dragon wingbeat vs motionless soaring glide
-    const flapSpeed = d.glideState === 'flap' ? 2.45 : 0.32;
-    d.flapPhase += dt * flapSpeed;
+    // Ease out of a power stroke into a long bank. The flapping cadence
+    // follows the amplitude to avoid pausing mid-downstroke.
+    const amp = d.glideState === 'flap' ? .93 : .075;
+    d.amplitude += (amp-d.amplitude) * (1-Math.exp(-dt*2.25));
+    d.flapPhase += dt*(.54+3.35*d.amplitude);
 
     const pt = evalPolyline(d.corridor.points, d.u);
-    const ptAhead = evalPolyline(d.corridor.points, Math.min(1, d.u + 0.02));
-    const altSway = Math.sin(t * 0.45 + d.altSeed) * 0.0045;
+    const ptAhead = evalPolyline(d.corridor.points, d.u + .032);
+    const behind = evalPolyline(d.corridor.points, d.u - .032);
+    const altSway = Math.sin(d.time * 0.45 + d.altSeed) * 0.0045;
     const pos = this.imgToScreen(pt.nx, pt.ny + altSway);
     const posAhead = this.imgToScreen(ptAhead.nx, ptAhead.ny + altSway);
 
@@ -1154,171 +1173,39 @@ export class ManorCanvasFX {
     }
 
     const snowDamp = weather === 'snow' ? 0.62 : 1.0;
-    const periodMaxAlpha = lightKey === 'day' ? 0.34 : lightKey === 'golden' ? 0.42 : 0.46;
+    const periodMaxAlpha = lightKey === 'day' ? .74 : lightKey === 'golden' ? .75 : .86;
     const finalAlpha = periodMaxAlpha * entryFade * exitFade * mistOcclusion * snowDamp * stageVis;
     if (finalAlpha <= 0.014) return;
 
     // Perspective shrink as the dragon glides further into distant clouds
     const perspectiveScale = d.corridor.scaleStart + (d.corridor.scaleEnd - d.corridor.scaleStart) * d.u;
-    const unit = Math.max(8.5, Math.min(14.5, pos.drawH * 0.0125)) * perspectiveScale;
-
-    // Solid silhouette fill color tuned to distant mountain aerial perspective
-    const solidFill =
-      lightKey === 'day'
-        ? '#334b66'
-        : lightKey === 'golden'
-          ? '#4b362f'
-          : '#0d1929';
-    const rimStroke =
-      lightKey === 'golden'
-        ? 'rgba(255, 206, 152, 0.55)'
-        : lightKey === 'night'
-          ? 'rgba(130, 204, 192, 0.34)'
-          : 'rgba(220, 236, 250, 0.32)';
-
-    const flap = d.glideState === 'glide' ? 0.14 * Math.sin(d.flapPhase) : Math.sin(d.flapPhase);
-    const wingLift = flap * unit * 0.88;
-    const tipLag = Math.sin(d.flapPhase - 0.68) * unit * 0.46;
-    const tailWave = Math.sin(t * 1.7 + d.altSeed) * unit * 0.05;
-
-    // Render flattened 100%-opaque silhouette onto offscreen buffer first (eliminates overlap seams)
-    const buf = this.dragonCanvas;
-    const g = this.dragonCtx;
-    g.clearRect(0, 0, buf.width, buf.height);
-    g.save();
-    g.translate(buf.width * 0.5, buf.height * 0.55);
-    g.scale(d.dir, 1);
-
-    // Slight natural pitch along flight tangent
-    const dxScreen = (posAhead.x - pos.x) * d.dir;
-    const dyScreen = posAhead.y - pos.y;
-    const tangentPitch = Math.max(-0.22, Math.min(0.22, Math.atan2(dyScreen, Math.max(8, dxScreen)) * 0.55));
-    g.rotate(tangentPitch);
-
-    g.fillStyle = solidFill;
-
-    // Sinuous body: horned skull -> S-neck -> chest -> long tapered wyvern tail
-    g.beginPath();
-    g.moveTo(unit * 1.18, -unit * 0.05);
-    g.lineTo(unit * 0.94, -unit * 0.13);
-    g.lineTo(unit * 0.82, -unit * 0.21);
-    g.lineTo(unit * 0.85, -unit * 0.09);
-    g.quadraticCurveTo(unit * 0.54, -unit * 0.03, unit * 0.24, -unit * 0.10);
-    g.quadraticCurveTo(-unit * 0.22, -unit * 0.11, -unit * 0.86, -unit * 0.02);
-    g.quadraticCurveTo(-unit * 1.42, unit * 0.05, -unit * 1.98, unit * 0.02 + tailWave);
-    g.lineTo(-unit * 1.76, unit * 0.09 + tailWave * 0.8);
-    g.quadraticCurveTo(-unit * 1.16, unit * 0.08, -unit * 0.30, unit * 0.09);
-    g.quadraticCurveTo(unit * 0.22, unit * 0.13, unit * 0.68, unit * 0.04);
-    g.quadraticCurveTo(unit * 0.96, unit * 0.04, unit * 1.18, -unit * 0.05);
-    g.closePath();
-    g.fill();
-
-    // Far sweeping wing
-    g.beginPath();
-    g.moveTo(unit * 0.22, -unit * 0.06);
-    g.quadraticCurveTo(unit * 0.06, -unit * 0.56 - wingLift * 0.52, -unit * 0.44, -unit * 0.98 - wingLift * 0.82 - tipLag * 0.38);
-    g.quadraticCurveTo(-unit * 0.34, -unit * 0.50 - wingLift * 0.40, -unit * 0.62, -unit * 0.40 - wingLift * 0.28);
-    g.quadraticCurveTo(-unit * 0.34, -unit * 0.20 - wingLift * 0.14, -unit * 0.22, -unit * 0.04);
-    g.closePath();
-    g.fill();
-
-    // Primary foreground articulated wing
-    g.beginPath();
-    g.moveTo(unit * 0.30, 0);
-    g.quadraticCurveTo(unit * 0.16, -unit * 0.62 - wingLift, -unit * 0.54, -unit * 1.16 - wingLift * 1.08 - tipLag);
-    g.quadraticCurveTo(-unit * 0.46, -unit * 0.66 - wingLift * 0.60, -unit * 0.84, -unit * 0.54 - wingLift * 0.40);
-    g.quadraticCurveTo(-unit * 0.54, -unit * 0.30 - wingLift * 0.18, -unit * 0.66, -unit * 0.12 - wingLift * 0.06);
-    g.quadraticCurveTo(-unit * 0.32, -unit * 0.01, -unit * 0.22, unit * 0.06);
-    g.closePath();
-    g.fill();
-
-    // Hair-thin sky/sun rim along leading wing crest
-    g.strokeStyle = rimStroke;
-    g.lineWidth = 0.65;
-    g.beginPath();
-    g.moveTo(unit * 0.30, 0);
-    g.quadraticCurveTo(unit * 0.16, -unit * 0.62 - wingLift, -unit * 0.54, -unit * 1.16 - wingLift * 1.08 - tipLag);
-    g.stroke();
-    g.restore();
-
-    // Composite flattened silhouette once with unified atmospheric haze alpha
-    ctx.save();
-    ctx.globalAlpha = finalAlpha;
-    ctx.drawImage(buf, pos.x - buf.width * 0.5, pos.y - buf.height * 0.55);
-    ctx.restore();
+    const scale = Math.min(30, Math.max(15, pos.drawH * .03), this.width * .048) * perspectiveScale;
+    const dx = (posAhead.x - pos.x) * d.dir;
+    const dy = posAhead.y - pos.y;
+    const pitch = Math.max(-.38, Math.min(.38, Math.atan2(dy, Math.max(3,dx)) * .64));
+    const curvature = (ptAhead.ny + behind.ny - 2*pt.ny);
+    const turn = Math.max(-.32, Math.min(.32, curvature*26));
+    const bank = .29 + .33*Math.sin(d.u*11+.55) + turn;
+    d.pitch += (pitch - d.pitch)*(1-Math.exp(-dt*3.4));
+    d.bank += (bank - d.bank)*(1-Math.exp(-dt*2.1));
+    drawDragon(this, ctx, d, d.time, pos, d.pitch, scale, finalAlpha, lightKey, d.bank);
   }
 
-  /**
-   * 4. Glacial Lower-Chasm Cloud Shimmer — whisper-subtle breathing motion strictly inside
-   * the soft lower-mid valley cloud basin (never obscuring crisp upper snow peaks).
-   */
+  // Keep depth-dependent wind on devices without WebGL2.
   renderCloudShimmer(ctx, t, dt, wind, lightKey, stageVis) {
     if (!SCENE_FEATURES.cloudShimmer || stageVis <= 0.06) return;
     const cloudSet = this.sprites.clouds[lightKey] || this.sprites.clouds.night;
-    const toneScale = lightKey === 'day' ? 0.68 : lightKey === 'golden' ? 0.84 : 0.92;
-
     ctx.save();
-    if (lightKey === 'day') {
-      ctx.globalCompositeOperation = 'screen';
-    }
     for (const c of this.cloudShimmers) {
-      c.nx += c.speed * (0.75 + wind * 0.25) * dt;
-      if (c.nx > 1.14) c.nx = -0.14;
-
-      const breath = 0.55 + 0.45 * Math.sin((t * Math.PI * 2) / c.period + c.phase);
-      const edgeFade = Math.sin(Math.max(0, Math.min(1, (c.nx + 0.12) / 1.24)) * Math.PI);
-      const alpha = c.alpha * toneScale * breath * edgeFade * stageVis;
-      if (alpha <= 0.005) continue;
-
-      const pos = this.imgToScreen(c.nx, c.ny + Math.sin(t * 0.16 + c.phase) * 0.003);
-      const w = pos.drawW * c.wScale;
-      const h = w * (144 / 300);
-
-      ctx.globalAlpha = Math.min(0.11, alpha);
-      ctx.drawImage(cloudSet[c.variant], pos.x - w * 0.5, pos.y - h * 0.5, w, h);
-    }
-    ctx.restore();
-  }
-
-  /**
-   * 5. Dynamic Warm Campfire Bounce on Nearby Cliff Granite & Dragonborn Armor
-   */
-  renderCampfireRockBounce(ctx, fireEnvelope, lightKey, hearthPower, campVis) {
-    const bounce = SCENE_ANCHORS.campfireBounce;
-    if (!bounce) return;
-
-    const baseStrength =
-      (lightKey === 'night' ? 0.21 : 0.12) * hearthPower * fireEnvelope * campVis;
-    if (baseStrength <= 0.008) return;
-
-    const patches = [
-      { ...bounce.leftRock, mult: 0.85, rgbCore: '255, 168, 78', rgbMid: '220, 96, 30' },
-      { ...bounce.stoneRim, mult: 1.05, rgbCore: '255, 188, 98', rgbMid: '228, 108, 34' },
-      { ...bounce.dragonbornRim, mult: 0.78, rgbCore: '255, 174, 84', rgbMid: '214, 92, 28' }
-    ];
-
-    ctx.save();
-    // soft-light organically modulates real rock/armor luminance without creating hazy flat fog
-    ctx.globalCompositeOperation = 'soft-light';
-    for (const p of patches) {
-      const pos = this.imgToScreen(p.nx, p.ny);
-      const rx = pos.drawW * p.rx * (0.94 + fireEnvelope * 0.08);
-      const ry = pos.drawH * p.ry * (0.94 + fireEnvelope * 0.08);
-      const a = Math.min(0.36, baseStrength * p.mult);
-
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-      ctx.rotate(p.rot);
-      ctx.scale(1, ry / Math.max(1, rx));
-      const grad = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-      grad.addColorStop(0, `rgba(${p.rgbCore}, ${a.toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(${p.rgbMid}, ${(a * 0.45).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${p.rgbMid}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      c.progress = (c.progress + dt*c.speed*(.67+.39*wind)/(c.to-c.from)) % 1;
+      const x = c.from + c.progress*(c.to-c.from);
+      const y = c.y + c.height*.14*Math.sin(t*.15+c.offset);
+      const pos = this.imgToScreen(x,y);
+      const w = pos.drawW*c.width;
+      const h = pos.drawH*c.height;
+      const fade = Math.sin(Math.PI*c.progress);
+      ctx.globalAlpha = c.alpha * fade * stageVis;
+      ctx.drawImage(cloudSet[c.variant], pos.x-w*.5, pos.y-h*.5, w, h);
     }
     ctx.restore();
   }
@@ -1360,16 +1247,17 @@ export class ManorCanvasFX {
     const isSolidReading = !isZen && stageVis < 0.35;
     const ridgeClipY = isZen ? this.height + 40 : this.ridgeClipY;
 
+    if (stageVis > 0) this.sky.draw(t, this);
     const isLitFire = lightKey !== 'day' && hearthPower > 0.1 && stageVis > 0.04;
     this.updateFireState(dt, wind, isLitFire);
 
     // 1. Night / Dusk Sky: Photographic Aurora Flow + Skyline-Safe Pinpoint Stars
-    if (lightKey === 'night' && weather !== 'rain' && stageVis > 0.04) {
-      const skyMask = (weather === 'mist' ? 0.34 : weather === 'snow' ? 0.54 : 1.0) * stageVis;
+    if (lightKey === 'night' && weather === 'clear' && stageVis > 0.04) {
+      const skyMask = stageVis;
       const phaseBoost = timePhase === 'night' ? 1.0 : 0.44;
 
       // 1a. Ultra-soft luminance drift along native aurora arcs (zero synthetic rods)
-      this.renderAuroraFlow(ctx, t, dt, skyMask, phaseBoost);
+      if (!this.sky.active) this.renderAuroraFlow(ctx, t, dt, skyMask, phaseBoost);
 
       // 1b. Crisp pinpoint stars strictly in pure night sky (y: 0.00–0.255, above central twin peaks)
       ctx.save();
@@ -1444,15 +1332,13 @@ export class ManorCanvasFX {
     }
 
     // 2. Time-Specific Wonders (Day snow-peak spindrift plumes / Golden shortened Tyndall rays)
-    this.renderTimeWonders(ctx, t, dt, wind, lightKey, weather, stageVis);
+    if (weather === 'clear') this.renderTimeWonders(ctx, t, dt, wind, lightKey, weather, stageVis);
 
     // 3. Rare Hidden Easter Egg: Distant Ancient Dragon Weaving Through Peaks & Clouds
-    this.renderDistantDragon(ctx, t, dt, lightKey, weather, stageVis);
+    this.renderDistantDragon(ctx, dt, lightKey, weather, stageVis);
 
-    // 4. Valley Cloud Motion:
-    //    - In clear/snow/rain: ultra-subtle lower-chasm vapor shimmer ONLY (peaks stay 100% razor sharp)
-    //    - In weather === 'mist': authentic layered valley & foreground rolling mountain mist
-    if (weather === 'mist' || SCENE_FEATURES.cloudDrift) {
+    // WebGL handles all cloud layers unless legacy drift is forced.
+    if ((weather === 'mist' && !this.sky.active) || SCENE_FEATURES.cloudDrift) {
       const baseCloud =
         weather === 'mist'
           ? 1.0
@@ -1502,7 +1388,7 @@ export class ManorCanvasFX {
         }
         ctx.restore();
       }
-    } else {
+    } else if (!this.sky.active) {
       this.renderCloudShimmer(ctx, t, dt, wind, lightKey, stageVis);
     }
 
@@ -1558,11 +1444,18 @@ export class ManorCanvasFX {
 
           // Adjacent cliff rock & Dragonborn armor subtle warm firelight bounce
           if (enhance) {
-            this.renderCampfireRockBounce(ctx, fireEnvelope, lightKey, hearthPower, campVis);
+            if (!this.activePhoto?.classList.contains('is-active')) {
+              this.activePhoto = this.parallaxEl.querySelector('.manor-layer.is-active');
+            }
+            this.hearth.prepareReflection(this.activePhoto);
+            const power = hearthPower * campVis * (weather === 'rain' ? .65 : 1);
+            const fuel = fireEnvelope * (weather === 'rain' ? .81 : 1);
+            this.hearth.draw(ctx, dt, fireAnchor, wind, fuel, power);
           }
 
           const fireAlpha =
-            (lightKey === 'night' ? (enhance ? 0.25 : 0.17) : enhance ? 0.17 : 0.11) *
+            (weather === 'rain' ? .62 : 1) *
+            (lightKey === 'night' ? 0.15 : 0.10) *
             hearthPower *
             fireEnvelope *
             campVis;
@@ -1704,7 +1597,7 @@ export class ManorCanvasFX {
 
     // 6. High-Contrast Photographic Weather Layer (3-Depth Snow / Crisp 2-Depth Rain / Spindrift)
     ctx.save();
-    const readingSoften = isSolidReading ? 0.62 : 1.0;
+    const readingSoften = isSolidReading ? 0.20 : 1.0;
     const fireScreen =
       lightKey !== 'day' && hearthPower > 0.1 && stageVis > 0.25
         ? this.imgToScreen(SCENE_ANCHORS.campfire.nx, SCENE_ANCHORS.campfire.ny)
@@ -1763,7 +1656,7 @@ export class ManorCanvasFX {
           ctx.globalAlpha = 1;
         }
       } else if (p.kind === 'rain-far' || p.kind === 'rain-near') {
-        const slant = 0.16 + 0.13 * wind;
+        const slant = 0.08 + 0.12 * wind + 0.025 * Math.sin(t + p.y * .004);
         p.x += p.speed * slant * dt;
         p.y += p.speed * dt;
         if (p.y > this.height + 44 || p.x > this.width + 180) {
