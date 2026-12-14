@@ -9,6 +9,11 @@ export class Hearth {
     this.ctx = surface.getContext('2d');
     this.pixels = this.ctx.createImageData(W,H);
     this.field = new Float32Array(W*H);
+    this.reset();
+  }
+
+  reset() {
+    this.field.fill(0);
     // Prime the full height even for a single reduced-motion frame.
     this.acc = H / (2*48);
     this.clock = 0;
@@ -99,9 +104,9 @@ export class Hearth {
     }
     this.bounce(ctx, anchor, opacity * Math.max(0, energy/590 - .34));
     this.ctx.putImageData(this.pixels,0,0);
-    const s = anchor.drawH / 1120;
+    const s = anchor.drawH / 1350;
     ctx.save();
-    ctx.globalAlpha = Math.min(1,opacity);
+    ctx.globalAlpha = Math.min(.82, opacity*.85);
     ctx.translate(anchor.x-4*s,anchor.y+9*s);
     ctx.drawImage(this.ctx.canvas, -W*s*.5,-H*s,W*s,H*s);
     ctx.restore();

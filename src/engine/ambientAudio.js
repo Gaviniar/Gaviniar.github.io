@@ -1,329 +1,318 @@
-/**
- * Lightweight Procedural High-Altitude Ambient Audio Engine (Web Audio API)
- *
- * Strictly muted by default — never creates or starts an AudioContext until
- * the user explicitly clicks the ambient audio toggle.
- * Synthesizes:
- * - High-altitude mountain wind (LFO-modulated dual bandpass stereo noise)
- * - Cliffside campfire warmth & organic stochastic wood crackles (golden/night only)
- * - Weather-responsive rainfall hiss & winter snow ridge whistle
- */
+// Local CC0 field recordings. See public/audio/CREDITS.md for sources.
+const PREF = 'gavin.alpine.sound';
+const TRACKS = ['ridge', 'embers', 'rain'];
+const GROUP = { sparks: 'embers', thunder: 'rain', roar: 'ridge', hawk: 'ridge', scree: 'ridge' };
+
+// Each bank holds one loop and its related one-shots. The first line contains
+// ordered {clipName: byteLength} entries followed by the original MP3 bytes.
+async function fetchBank(group) {
+  const response = await fetch('./audio/' + group + '.bank');
+  if (!response.ok) throw new Error('Audio ' + response.status);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const end = bytes.indexOf(10);
+  if (end < 1 || end > 1024) throw new Error('Missing audio index');
+  const index = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
+  let offset = end + 1;
+  const clips = new Map();
+  for (const [name,size] of Object.entries(index)) {
+    if (!Number.isSafeInteger(size) || size < 1 || offset+size > bytes.length) throw new Error('Truncated audio');
+    clips.set(name, bytes.subarray(offset, offset+size));
+    offset += size;
+  }
+  return clips;
+}
+
+function readPreference() {
+  try { return localStorage.getItem(PREF); } catch { return null; }
+}
+
+// The beds have matched loudness. Quieter nights leave space for nearby embers.
+export function mixFor({ timePhase, weather, hearthPower, wind }) {
+  const night = timePhase === 'night';
+  const rain = weather === 'rain';
+  const breeze = night ? .095 : timePhase === 'dusk' ? .22 : .32;
+  const shelter = weather === 'mist' ? .53 : weather === 'snow' ? 1.23 : rain ? .69 : 1;
+  return {
+    ridge: breeze * shelter * (.68 + .34 * Math.min(2, wind)),
+    embers: hearthPower * (night ? .165 : .31) * (rain ? .35 : 1),
+    rain: rain ? (night ? .145 : .27) : 0
+  };
+}
+
 export class AmbientAudioEngine {
-  constructor() {
-    this.ctx = null;
+  constructor(onChange) {
+    this.onChange = onChange;
     this.enabled = false;
-    this.nodes = null;
-    this.crackleTimer = null;
-    this.state = {
-      lightKey: 'night',
-      weather: 'clear',
-      hearthPower: 1.0,
-      stageVis: 1.0
-    };
-    this.listeners = new Set();
-  }
-
-  onChange(fn) {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
-  }
-
-  emit() {
-    for (const fn of this.listeners) fn(this.enabled);
-  }
-
-  isEnabled() {
-    return this.enabled;
-  }
-
-  createNoiseBuffer(ctx, durationSec = 4, type = 'pink') {
-    const length = Math.floor(ctx.sampleRate * durationSec);
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
-      if (type === 'white') {
-        for (let i = 0; i < length; i++) {
-          data[i] = Math.random() * 2 - 1;
-        }
+    this.banks = new Map();
+    this.buffers = new Map();
+    this.loops = new Map();
+    this.events = new Set();
+    this.state = { timePhase: 'night', weather: 'clear', hearthPower: 1, stageVis: 1, wind: 1 };
+    this.nextRoar = 0;
+    this.nextPoke = 0;
+    this.revision = 0;
+    this.preference = readPreference();
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx || !this.enabled) return;
+      if (document.hidden) {
+        this.cancelEvents();
+        this.ctx.suspend().catch(() => {});
       } else {
-        // Paul Kellet refined pink noise approximation
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < length; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + white * 0.0555179;
-          b1 = 0.99332 * b1 + white * 0.0750759;
-          b2 = 0.96900 * b2 + white * 0.1538520;
-          b3 = 0.86650 * b3 + white * 0.3104856;
-          b4 = 0.55000 * b4 + white * 0.5329522;
-          b5 = -0.7616 * b5 - white * 0.0168980;
-          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.048;
-          b6 = white * 0.115926;
-        }
+        this.start();
       }
-    }
-    return buffer;
+    });
+    window.addEventListener('online', () => {
+      if (this.enabled) this.applyMix();
+    });
   }
 
-  initGraph() {
+  init() {
     if (this.ctx) return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
-    this.ctx = ctx;
-
-    const masterGain = ctx.createGain();
-    masterGain.gain.value = 0.0001;
-    masterGain.connect(ctx.destination);
-
-    const pinkBuf = this.createNoiseBuffer(ctx, 5, 'pink');
-    const whiteBuf = this.createNoiseBuffer(ctx, 3, 'white');
-
-    // 1. Deep Alpine Valley Wind Bed
-    const windLowSrc = ctx.createBufferSource();
-    windLowSrc.buffer = pinkBuf;
-    windLowSrc.loop = true;
-
-    const windLowFilter = ctx.createBiquadFilter();
-    windLowFilter.type = 'bandpass';
-    windLowFilter.frequency.value = 230;
-    windLowFilter.Q.value = 1.65;
-
-    const windLowGain = ctx.createGain();
-    windLowGain.gain.value = 0.24;
-
-    const windLfo = ctx.createOscillator();
-    windLfo.type = 'sine';
-    windLfo.frequency.value = 0.085;
-    const windLfoDepth = ctx.createGain();
-    windLfoDepth.gain.value = 95;
-    windLfo.connect(windLfoDepth);
-    windLfoDepth.connect(windLowFilter.frequency);
-
-    windLowSrc.connect(windLowFilter);
-    windLowFilter.connect(windLowGain);
-    windLowGain.connect(masterGain);
-
-    // 2. High-Ridge Airy Whistle (stronger during snow)
-    const windHighSrc = ctx.createBufferSource();
-    windHighSrc.buffer = pinkBuf;
-    windHighSrc.loop = true;
-
-    const windHighFilter = ctx.createBiquadFilter();
-    windHighFilter.type = 'bandpass';
-    windHighFilter.frequency.value = 680;
-    windHighFilter.Q.value = 3.2;
-
-    const windHighGain = ctx.createGain();
-    windHighGain.gain.value = 0.05;
-
-    const windHighLfo = ctx.createOscillator();
-    windHighLfo.type = 'sine';
-    windHighLfo.frequency.value = 0.13;
-    const windHighLfoDepth = ctx.createGain();
-    windHighLfoDepth.gain.value = 180;
-    windHighLfo.connect(windHighLfoDepth);
-    windHighLfoDepth.connect(windHighFilter.frequency);
-
-    windHighSrc.connect(windHighFilter);
-    windHighFilter.connect(windHighGain);
-    windHighGain.connect(masterGain);
-
-    // 3. Rain Patter & Mist Bed (fades in smoothly when weather === 'rain')
-    const rainSrc = ctx.createBufferSource();
-    rainSrc.buffer = whiteBuf;
-    rainSrc.loop = true;
-
-    const rainFilter = ctx.createBiquadFilter();
-    rainFilter.type = 'bandpass';
-    rainFilter.frequency.value = 1750;
-    rainFilter.Q.value = 0.65;
-
-    const rainGain = ctx.createGain();
-    rainGain.gain.value = 0.0001;
-
-    rainSrc.connect(rainFilter);
-    rainFilter.connect(rainGain);
-    rainGain.connect(masterGain);
-
-    // 4. Campfire Warm Low Ember Bed (active only golden/night near hero)
-    const fireBedSrc = ctx.createBufferSource();
-    fireBedSrc.buffer = pinkBuf;
-    fireBedSrc.loop = true;
-
-    const fireBedFilter = ctx.createBiquadFilter();
-    fireBedFilter.type = 'lowpass';
-    fireBedFilter.frequency.value = 145;
-    fireBedFilter.Q.value = 1.1;
-
-    const fireBedGain = ctx.createGain();
-    fireBedGain.gain.value = 0.0001;
-
-    fireBedSrc.connect(fireBedFilter);
-    fireBedFilter.connect(fireBedGain);
-    fireBedGain.connect(masterGain);
-
-    // Crackle bus
-    const crackleBus = ctx.createGain();
-    crackleBus.gain.value = 0.22;
-    crackleBus.connect(masterGain);
-
-    windLowSrc.start();
-    windHighSrc.start();
-    rainSrc.start();
-    fireBedSrc.start();
-    windLfo.start();
-    windHighLfo.start();
-
-    this.nodes = {
-      masterGain,
-      windLowGain,
-      windLowFilter,
-      windHighGain,
-      rainGain,
-      fireBedGain,
-      crackleBus,
-      whiteBuf
-    };
-  }
-
-  scheduleCrackleLoop() {
-    if (this.crackleTimer) {
-      clearTimeout(this.crackleTimer);
-      this.crackleTimer = null;
-    }
-    if (!this.enabled || !this.ctx || !this.nodes) return;
-
-    const delayMs = 150 + Math.random() * 780;
-    this.crackleTimer = setTimeout(() => {
-      this.crackleTimer = null;
-      if (!this.enabled || !this.ctx || !this.nodes) return;
-      const fireMix = this.computeFireMix();
-      if (fireMix > 0.06 && !document.hidden) {
-        this.emitSinglePop(fireMix * (0.45 + Math.random() * 0.55));
-        if (Math.random() < 0.28) {
-          setTimeout(() => {
-            if (this.enabled) this.emitSinglePop(fireMix * (0.3 + Math.random() * 0.45));
-          }, 32 + Math.random() * 65);
-        }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    const ctx = this.ctx = new Audio();
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(ctx.destination);
+    this.distance = ctx.createBiquadFilter();
+    this.distance.type = 'lowpass';
+    this.distance.frequency.value = this.state.timePhase === 'night' ? 5700 : 15500;
+    this.distance.connect(this.master);
+    ctx.onstatechange = () => {
+      if (this.enabled && !document.hidden) {
+        if (ctx.state === 'running') this.play();
+        else this.onChange(false, '点击恢复环境音');
       }
-      this.scheduleCrackleLoop();
-    }, delayMs);
+    };
   }
 
-  emitSinglePop(intensity = 0.5) {
-    if (!this.ctx || !this.nodes) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.nodes.whiteBuf;
-
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1800 + Math.random() * 3400;
-    bp.Q.value = 2.4 + Math.random() * 3.8;
-
-    const env = ctx.createGain();
-    const dur = 0.006 + Math.random() * 0.014;
-    const peak = Math.min(0.42, 0.08 + intensity * 0.24);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peak, now + 0.0018);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-
-    src.connect(bp);
-    bp.connect(env);
-    env.connect(this.nodes.crackleBus);
-
-    const offset = Math.random() * 2.2;
-    src.start(now, offset, dur + 0.01);
+  restore() {
+    if (this.preference === 'on') this.start();
+    else this.onChange(false, this.preference === null ? '聆听山野' : '');
   }
 
-  triggerPokeCrackle() {
-    if (!this.enabled || !this.ctx || !this.nodes) return;
-    const count = 4 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < count; i++) {
-      setTimeout(() => {
-        if (this.enabled) this.emitSinglePop(0.82 + Math.random() * 0.18);
-      }, i * (36 + Math.random() * 48));
+  start(fromGesture = false) {
+    this.enabled = true;
+    clearTimeout(this.sleepTimer);
+    try {
+      this.init();
+      if (document.hidden) return;
+      if (this.ctx.state === 'running') this.play();
+      else {
+        // Some browsers leave resume() pending until the next explicit gesture.
+        if (!fromGesture) this.onChange(false, '点击恢复环境音');
+        this.ctx.resume().catch(() => {
+          if (this.enabled) this.onChange(false, '点击恢复环境音');
+        });
+      }
+    } catch {
+      this.enabled = false;
+      this.onChange(false, '环境音暂不可用');
     }
   }
 
-  computeFireMix() {
-    const { lightKey, weather, hearthPower, stageVis } = this.state;
-    if (lightKey === 'day' || hearthPower <= 0.1) return 0;
-    const rainDamp = weather === 'rain' ? 0.32 : weather === 'snow' ? 0.85 : 1.0;
-    // Keep soft subtle hearth crackle audible when on hero, gentle when reading
-    const scrollDamp = 0.22 + 0.78 * stageVis;
-    return hearthPower * rainDamp * scrollDamp;
+  play() {
+    this.onChange(true, '');
+    this.applyMix();
+    this.scheduleEvent();
   }
 
-  applyMix(rampSec = 0.65) {
-    if (!this.ctx || !this.nodes) return;
-    const now = this.ctx.currentTime;
-    const { weather } = this.state;
+  toggle() {
+    const mute = this.enabled && this.ctx?.state === 'running';
+    this.preference = mute ? 'off' : 'on';
+    try { localStorage.setItem(PREF, this.preference); } catch { /* Private browsing */ }
+    if (!mute) return this.start(true);
+    this.enabled = false;
+    this.cancelEvents();
+    this.ramp(this.master.gain, 0, .065);
+    this.sleepTimer = setTimeout(() => {
+      if (!this.enabled) this.ctx.suspend().catch(() => {});
+    }, 460);
+    this.onChange(false, '');
+  }
 
-    const targetMaster = this.enabled ? 0.42 : 0.0001;
-    const targetWindLow = weather === 'snow' ? 0.34 : weather === 'rain' ? 0.22 : weather === 'mist' ? 0.18 : 0.24;
-    const targetWindHigh = weather === 'snow' ? 0.14 : weather === 'rain' ? 0.06 : weather === 'mist' ? 0.04 : 0.065;
-    const targetRain = weather === 'rain' ? 0.125 : 0.0001;
-    const fireMix = this.computeFireMix();
-    const targetFireBed = fireMix > 0.02 ? 0.16 * fireMix : 0.0001;
+  ramp(param, target, time = .39) {
+    param.setTargetAtTime(target, this.ctx.currentTime, time);
+  }
 
-    const ramp = (param, val) => {
-      param.cancelScheduledValues(now);
-      param.setValueAtTime(Math.max(0.0001, param.value), now);
-      param.linearRampToValueAtTime(Math.max(0.0001, val), now + rampSec);
-    };
+  load(name) {
+    if (!this.buffers.has(name)) {
+      const group = GROUP[name] || name;
+      if (!this.banks.has(group)) this.banks.set(group, fetchBank(group));
+      const task = this.banks.get(group)
+        .then(clips => this.ctx.decodeAudioData(clips.get(name).slice().buffer))
+        .catch(() => {
+          this.banks.delete(group);
+          this.buffers.delete(name);
+          return null;
+        });
+      this.buffers.set(name, task);
+    }
+    return this.buffers.get(name);
+  }
 
-    ramp(this.nodes.masterGain.gain, targetMaster);
-    ramp(this.nodes.windLowGain.gain, targetWindLow);
-    ramp(this.nodes.windHighGain.gain, targetWindHigh);
-    ramp(this.nodes.rainGain.gain, targetRain);
-    ramp(this.nodes.fireBedGain.gain, targetFireBed);
+  async startLoop(name) {
+    const ctx = this.ctx;
+    this.loops.set(name, null);
+    const buffer = await this.load(name);
+    if (!buffer) {
+      this.loops.delete(name);
+      if (this.enabled && !this.loops.size) {
+        this.enabled = false;
+        this.cancelEvents();
+        ctx.suspend().catch(() => {});
+        this.onChange(false, '点击重试环境音');
+      }
+      return;
+    }
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.value = 0;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(0, now);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(gain);
+    gain.connect(this.distance);
+    this.loops.set(name, gain);
+    source.start(0, Math.random()*buffer.duration);
+    this.ramp(gain.gain, this.enabled ? mixFor(this.state)[name] : 0, .83);
+  }
+
+  applyMix() {
+    if (!this.enabled || this.ctx?.state !== 'running' || document.hidden) return;
+    const mix = mixFor(this.state);
+    const { stageVis, timePhase } = this.state;
+    this.ramp(this.master.gain, .2 + .8*stageVis, .28);
+    this.ramp(this.distance.frequency, timePhase === 'night' ? 5700 : 15500);
+    for (const name of TRACKS) {
+      if (this.loops.has(name)) {
+        const gain = this.loops.get(name);
+        if (gain) this.ramp(gain.gain, mix[name]);
+      } else if (mix[name] > 0) this.startLoop(name);
+    }
   }
 
   updateAtmosphere(snap, stageVis = this.state.stageVis) {
+    const s = this.state;
+    const changed = snap && (snap.timePhase !== s.timePhase || snap.weather !== s.weather);
     if (snap) {
-      this.state.lightKey = snap.lightKey || this.state.lightKey;
-      this.state.weather = snap.weather || this.state.weather;
-      this.state.hearthPower = snap.phaseMeta?.hearthPower ?? this.state.hearthPower;
+      s.timePhase = snap.timePhase;
+      s.weather = snap.weather;
+      s.hearthPower = snap.phaseMeta.hearthPower;
     }
-    if (typeof stageVis === 'number') {
-      this.state.stageVis = Math.max(0, Math.min(1, stageVis));
-    }
-    if (this.enabled && this.ctx) {
-      this.applyMix(0.5);
+    if (!changed && stageVis === s.stageVis) return;
+    const wasHome = s.stageVis >= .65;
+    s.stageVis = stageVis;
+    if (changed || (wasHome && stageVis < .65)) this.cancelEvents();
+    this.applyMix();
+    this.scheduleEvent();
+  }
+
+  setWind(wind) {
+    this.state.wind = wind;
+    if (this.enabled && this.ctx?.state === 'running') {
+      const gain = this.loops.get('ridge');
+      if (gain) this.ramp(gain.gain, mixFor(this.state).ridge, this.state.timePhase === 'night' ? 2.4 : .8);
     }
   }
 
-  async toggle() {
-    return this.setEnabled(!this.enabled);
+  canPlayEvent() {
+    return this.enabled && this.ctx?.state === 'running' && !document.hidden && this.state.stageVis >= .65;
   }
 
-  async setEnabled(next) {
-    this.enabled = Boolean(next);
-    if (this.enabled) {
-      this.initGraph();
-      if (this.ctx && this.ctx.state === 'suspended') {
-        try {
-          await this.ctx.resume();
-        } catch {
-          // Ignore browser autoplay block if triggered outside user gesture
+  cancelEvents() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.revision++;
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      for (const { source, gain } of this.events) {
+        if (typeof gain.gain.cancelAndHoldAtTime === 'function') {
+          gain.gain.cancelAndHoldAtTime(now);
+        } else {
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(gain.gain.value, now);
         }
-      }
-      this.applyMix(0.8);
-      this.scheduleCrackleLoop();
-    } else {
-      if (this.crackleTimer) {
-        clearTimeout(this.crackleTimer);
-        this.crackleTimer = null;
-      }
-      if (this.ctx && this.nodes) {
-        this.applyMix(0.45);
+        this.ramp(gain.gain, 0, .06);
+        try {
+          source.stop(now + .4);
+        } catch { /* Node may already have stopped */ }
       }
     }
-    this.emit();
-    return this.enabled;
+    this.events.clear();
+  }
+
+  async event(name, volume, pan, endPan = pan) {
+    const version = this.revision;
+    const buffer = await this.load(name);
+    if (!buffer || !this.canPlayEvent() || version !== this.revision) return;
+    const {source,gain} = this.eventNodes(buffer, pan, endPan);
+    gain.gain.value = volume;
+    source.start();
+  }
+
+  eventNodes(buffer, pan, endPan = pan) {
+    const ctx = this.ctx;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(gain);
+    if (ctx.createStereoPanner) {
+      const stereo = ctx.createStereoPanner();
+      stereo.pan.setValueAtTime(pan, ctx.currentTime);
+      stereo.pan.linearRampToValueAtTime(endPan, ctx.currentTime + buffer.duration);
+      gain.connect(stereo).connect(this.distance);
+    } else gain.connect(this.distance);
+    const entry = {source,gain};
+    this.events.add(entry);
+    source.onended = () => this.events.delete(entry);
+    return entry;
+  }
+
+  scheduleEvent() {
+    if (this.timer || !this.canPlayEvent() || this.state.timePhase === 'night') return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (!this.canPlayEvent()) return;
+      const {weather,timePhase} = this.state;
+      const side = Math.random()-.5;
+      if (!this.events.size) {
+        if (weather === 'rain') this.event('thunder', .29, side);
+        else if (weather === 'clear' && ['morning','afternoon'].includes(timePhase) && Math.random() < .7) {
+          this.event('hawk', .095, side, -side);
+        } else if (Math.random() < .28) this.event('scree', .145, side);
+      }
+      this.scheduleEvent();
+    }, 86000 + Math.random()*146000);
+  }
+
+  dragonApproach(dir) {
+    if (!this.canPlayEvent() || this.events.size || this.ctx.currentTime < this.nextRoar || Math.random() >= .4) return false;
+    this.nextRoar = this.ctx.currentTime + 300;
+    this.event('roar', this.state.timePhase === 'night' ? .19 : .42, -.55*dir, .26*dir);
+    return true;
+  }
+
+  // A short, low-pitched brush of air on a visible downstroke.
+  async wingbeat(pan) {
+    if (!this.canPlayEvent() || this.events.size || !this.buffers.has('ridge')) return;
+    const version = this.revision;
+    const buffer = await this.buffers.get('ridge');
+    if (!buffer || version !== this.revision || !this.canPlayEvent()) return;
+    const {source,gain} = this.eventNodes(buffer,pan);
+    source.playbackRate.value = .53;
+    const now = this.ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(this.state.timePhase === 'night' ? .045 : .12, now+.19);
+    gain.gain.exponentialRampToValueAtTime(.0001, now+.95);
+    source.start(now, 19 + Math.random()*4);
+    source.stop(now+1);
+  }
+
+  triggerPokeCrackle() {
+    if (!this.canPlayEvent() || !this.state.hearthPower || this.ctx.currentTime < this.nextPoke) return;
+    this.nextPoke = this.ctx.currentTime + .6;
+    this.event('sparks', this.state.timePhase === 'night' ? .19 : .32, -.33);
   }
 }

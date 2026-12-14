@@ -74,19 +74,46 @@ function setupAmbientAudioControls() {
     return;
   }
 
-  ambientAudio = new AmbientAudioEngine();
-  const syncButtons = (playing) => {
-    buttons.forEach((btn) => {
-      btn.classList.toggle('is-playing', playing);
-      btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
-      btn.title = playing
-        ? '环境音：播放中（点击静音）'
-        : '环境音：已静音（点击开启山风与篝火）';
-    });
+  const corner = document.querySelector('.wallpaper-audio-btn');
+  const dockBtn = document.querySelector('.audio-toggle-btn');
+  const zenBtn = document.querySelector('.zen-audio-btn');
+  const clearHints = () => {
+    buttons.forEach((btn) => delete btn.dataset.hint);
+  };
+  const getVisibleAudioButton = () => {
+    const { classList } = document.body;
+    if (classList.contains('is-zen')) return zenBtn;
+    const isHomeTop =
+      classList.contains('route-home') &&
+      !classList.contains('home-scrolled') &&
+      !classList.contains('is-atmo-open');
+    return isHomeTop ? corner : dockBtn;
   };
 
-  ambientAudio.onChange(syncButtons);
-  syncButtons(false);
+  let hideHint;
+  ambientAudio = new AmbientAudioEngine((playing, hint) => {
+    clearTimeout(hideHint);
+    const activeBtn = getVisibleAudioButton();
+    const target = hint
+      ? hint === '聆听山野'
+        ? activeBtn === corner
+          ? corner
+          : null
+        : activeBtn
+      : null;
+    const hadHint = Boolean(target?.dataset.hint);
+    clearHints();
+    if (target) {
+      if (hadHint) void target.offsetWidth;
+      target.dataset.hint = hint;
+      hideHint = setTimeout(clearHints, 6500);
+    }
+    buttons.forEach((btn) => {
+      btn.classList.toggle('is-playing', playing);
+      btn.setAttribute('aria-pressed', String(playing));
+      btn.title = hint || (playing ? '静音' : '开启环境音');
+    });
+  });
 
   buttons.forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -808,6 +835,7 @@ function renderArticleView(slug) {
   const idx = POSTS.findIndex((p) => p.slug === post.slug);
   const prevPost = idx > 0 ? POSTS[idx - 1] : null;
   const nextPost = idx < POSTS.length - 1 ? POSTS[idx + 1] : null;
+  const hasSections = post.toc.some(item => item.id !== 'sec-overview');
   const readTime = formatReadTimeLabel(post.readTime);
 
   appRoot.innerHTML = `
@@ -817,7 +845,7 @@ function renderArticleView(slug) {
         <aside class="article-rail" aria-label="文章章节索引">
           <a href="#/posts" class="rail-back">← 返回全部文章</a>
 
-          <button type="button" class="toc-toggle" aria-controls="toc-list" aria-expanded="false">文章目录</button>
+          ${hasSections ? '<button type="button" class="toc-toggle" aria-controls="toc-list" aria-expanded="false">文章目录</button>' : ''}
           <div class="rail-progress-wrap">
             <div class="rail-progress-meta">
               <span>阅读进度</span>
@@ -828,7 +856,7 @@ function renderArticleView(slug) {
             </div>
           </div>
 
-          <ul class="toc-list" id="toc-list">
+          <ul class="toc-list" id="toc-list" ${hasSections ? '' : 'hidden'}>
             ${post.toc
               .map(
                 (item, i) => `
@@ -924,14 +952,14 @@ function setupArticleInteractions(post) {
   });
 
   const tocButton = appRoot.querySelector('.toc-toggle');
-  tocButton.addEventListener('click', () => {
+  tocButton?.addEventListener('click', () => {
     const expanded = tocButton.getAttribute('aria-expanded') === 'true';
     tocButton.setAttribute('aria-expanded', String(!expanded));
   });
   appRoot.querySelectorAll('[data-toc-id]').forEach((link) => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
-      tocButton.setAttribute('aria-expanded', 'false');
+      tocButton?.setAttribute('aria-expanded', 'false');
       const target = document.getElementById(link.dataset.tocId);
       if (target) target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
     });
@@ -1212,30 +1240,41 @@ function boot() {
   setupAmbientAudioControls();
 
   backdropManager = new BackdropManager(slotA, slotB);
-  atmosphere = new AtmosphereController((snap) => {
+  // Only commit a new tone, soundscape and reflection once that photo is ready.
+  const refreshScene = async (snap) => {
+    await backdropManager.update(snap.timePhase);
+    const latest = atmosphere.getSnapshot();
+    if (backdropManager.currentKey !== latest.lightKey) return;
+    atmosphere.applyToDOM();
+    canvasFX.updateState(latest);
+    ambientAudio?.updateAtmosphere(latest);
+  };
+  atmosphere = new AtmosphereController((snap, reason) => {
     syncAtmosphereHUD(snap);
-    // Sync the sky to the decoded panorama, including after rapid phase changes.
-    backdropManager.update(snap.timePhase).then(() => {
-      const latest = atmosphere.getSnapshot();
-      if (backdropManager.currentKey === latest.lightKey) canvasFX.updateState(latest);
-    });
-    ambientAudio?.updateAtmosphere(snap);
+    if (reason !== 'tick') refreshScene(snap);
+  });
+  window.addEventListener('online', () => {
+    const snap = atmosphere.getSnapshot();
+    if (backdropManager.currentKey !== snap.lightKey) refreshScene(snap);
   });
 
-  // Start the large photograph request before compiling the atmosphere shaders.
   const initialSnap = atmosphere.getSnapshot();
-  backdropManager.update(initialSnap.timePhase);
+  refreshScene(initialSnap);
   canvasFX = new ManorCanvasFX(canvasEl, parallaxEl);
+  canvasFX.onDragonApproach = direction => ambientAudio?.dragonApproach(direction);
+  canvasFX.onWingbeat = pan => ambientAudio?.wingbeat(pan);
+  canvasFX.onWind = wind => ambientAudio?.setWind(wind);
   window.__MANOR_FX__ = canvasFX;
   setupCampfirePokeInteraction();
   atmosphere.start();
   syncAtmosphereHUD(initialSnap);
   canvasFX.updateState(initialSnap);
-  ambientAudio?.updateAtmosphere(initialSnap, 1);
+  ambientAudio?.updateAtmosphere(initialSnap);
   canvasFX.start();
 
   window.addEventListener('hashchange', handleRoute);
   handleRoute();
+  ambientAudio?.restore();
 }
 
 boot();

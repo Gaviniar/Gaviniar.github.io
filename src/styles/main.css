@@ -495,7 +495,10 @@ body.is-zen .atmosphere-paper-grain {
   z-index: 3;
   pointer-events: none;
   background: var(--reading-scene, none) center 35% / cover no-repeat;
-  mask-image: linear-gradient(transparent, black 67%), linear-gradient(90deg, black, #0003 35% 65%, black);
+  --horizon-mask: linear-gradient(transparent, black 67%), linear-gradient(90deg, black, #0003 35% 65%, black);
+  -webkit-mask-image: var(--horizon-mask);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--horizon-mask);
   mask-composite: intersect;
   opacity: clamp(0, (var(--scroll-p, 0) - .55) * .32, .145);
   transition: opacity .4s ease;
@@ -516,20 +519,20 @@ html.use-reading-atmosphere body:not(.is-zen) .reading-alpine-horizon { display:
   object-fit: cover;
   object-position: var(--backdrop-pos-x, 50%) 97%;
   transition: filter 1.2s ease;
-  filter: contrast(1.055) saturate(1.06);
+  filter: none;
 }
 
 .manor-layer:not([data-phase]) { visibility: hidden; }
 
 /* Preserve highlights while giving each exposure its own time of day. */
 html[data-weather="clear"] .manor-layer[data-phase="sunrise"] {
-  filter: contrast(1.025) saturate(.94) brightness(1.055) hue-rotate(-6deg);
+  filter: saturate(.96) brightness(1.04);
 }
 html[data-weather="clear"] .manor-layer[data-phase="sunset"] {
-  filter: contrast(1.075) saturate(1.16);
+  filter: contrast(1.04) saturate(1.09);
 }
 html[data-weather="clear"] .manor-layer[data-phase="afternoon"] {
-  filter: contrast(1.08) saturate(1.11) sepia(.09);
+  filter: contrast(1.03) saturate(1.055) sepia(.035);
 }
 
 /* ==========================================================================
@@ -1355,6 +1358,7 @@ html[data-tone="dark"] .featured-cta {
   transition: width 0.12s linear;
 }
 
+.toc-list[hidden] { display: none; }
 .toc-list {
   list-style: none;
   margin: 0;
@@ -4308,9 +4312,53 @@ html[data-light-key="day"] .wallpaper-audio-btn {
   color: #faf6ee;
 }
 
-/* Subtle Ambient Audio Waveform Toggle (Home Corner / Top Nav / Zen Bar — Strictly Muted by Default) */
+/* Keep the sound hint out of the layout so the button never moves. */
+[data-audio-toggle][data-hint]::before {
+  content: attr(data-hint);
+  position: absolute;
+  color: #fff8ea;
+  background: rgba(10, 18, 29, .72);
+  border-radius: 16px;
+  white-space: nowrap;
+  font: 12px/26px var(--font-serif);
+  padding: 0 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+.wallpaper-audio-btn[data-hint]::before {
+  right: calc(100% + 7px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.audio-toggle-btn[data-hint]::before {
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.zen-audio-btn[data-hint]::before {
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 385px) {
+  .wallpaper-audio-btn[data-hint]::before {
+    right: auto;
+    left: 0;
+    top: calc(100% + 7px);
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-audio-toggle][data-hint]::before { animation: sound-hint 6.5s ease both; }
+  @keyframes sound-hint {
+    0%, 100% { opacity: 0; }
+    18%, 75% { opacity: .94; }
+    48% { opacity: .72; }
+  }
+}
 .wallpaper-audio-btn,
 .zen-audio-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4341,6 +4389,7 @@ html[data-light-key="day"] .wallpaper-audio-btn {
 }
 
 .audio-toggle-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5933,6 +5982,11 @@ body.is-zen .wallpaper-scroll-cue {
   .zen-audio-btn {
     width: 28px;
     height: 28px;
+  }
+
+  .zen-audio-btn[data-hint]::before {
+    top: calc(100% + 10px);
+    bottom: auto;
   }
 
   .zen-exit-btn {

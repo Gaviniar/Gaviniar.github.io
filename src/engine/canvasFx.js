@@ -386,9 +386,10 @@ export class ManorCanvasFX {
       0.22 * Math.sin(t * 0.71 + 1.3) +
       0.12 * Math.sin(t * 1.19 + 2.7);
     const gust = Math.pow(Math.max(0, Math.sin(t * 0.19 - 0.6)), 3) * 0.95;
+    const quiet = this.state.timePhase === 'night';
     const weatherMult =
       this.state.weather === 'rain' ? 1.40 : this.state.weather === 'snow' ? 1.28 : 0.92;
-    return (base + gust) * weatherMult;
+    return (quiet ? .62 + .16*base + .26*gust : base+gust) * weatherMult;
   }
 
   /**
@@ -479,8 +480,10 @@ export class ManorCanvasFX {
 
     if (needReseed) {
       this.seedWeatherParticles();
-      if (this.running && this.prefersReducedMotion) this.render(0, 0);
+      if (this.prefersReducedMotion) this.hearth.reset();
     }
+    // The first decoded image can have the same phase as the loading frame.
+    if (this.running && this.prefersReducedMotion) this.render(0, 0);
   }
 
   /* ------------------------------------------------------------------------
@@ -617,6 +620,7 @@ export class ManorCanvasFX {
       bank: .25,
       altSeed: Math.random() * Math.PI * 2
     };
+    this.dragon.delay = this.onDragonApproach?.(this.dragon.dir) ? 3.5 : 0;
   }
 
   /* ------------------------------------------------------------------------
@@ -1134,6 +1138,10 @@ export class ManorCanvasFX {
     }
 
     const d = this.dragon;
+    if (d.delay > 0) {
+      d.delay -= dt;
+      return;
+    }
     d.time += dt;
     d.u += dt / d.duration;
     if (d.u >= 1) {
@@ -1154,7 +1162,9 @@ export class ManorCanvasFX {
     // follows the amplitude to avoid pausing mid-downstroke.
     const amp = d.glideState === 'flap' ? .93 : .075;
     d.amplitude += (amp-d.amplitude) * (1-Math.exp(-dt*2.25));
+    const beforeStroke = Math.sin(d.flapPhase);
     d.flapPhase += dt*(.54+3.35*d.amplitude);
+    const downstroke = beforeStroke > 0 && Math.sin(d.flapPhase) <= 0;
 
     const pt = evalPolyline(d.corridor.points, d.u);
     const ptAhead = evalPolyline(d.corridor.points, d.u + .032);
@@ -1173,13 +1183,18 @@ export class ManorCanvasFX {
     }
 
     const snowDamp = weather === 'snow' ? 0.62 : 1.0;
-    const periodMaxAlpha = lightKey === 'day' ? .74 : lightKey === 'golden' ? .75 : .86;
+    const periodMaxAlpha = lightKey === 'day' ? .64 : lightKey === 'golden' ? .66 : .86;
     const finalAlpha = periodMaxAlpha * entryFade * exitFade * mistOcclusion * snowDamp * stageVis;
     if (finalAlpha <= 0.014) return;
+    if (downstroke && d.amplitude > .66 && finalAlpha > .32 && d.u > .38 && d.u < .74 &&
+        pos.x > 0 && pos.x < this.width && d.time >= (d.nextBeat ?? 0)) {
+      this.onWingbeat?.(pos.x / this.width - .5);
+      d.nextBeat = d.time + 3;
+    }
 
     // Perspective shrink as the dragon glides further into distant clouds
     const perspectiveScale = d.corridor.scaleStart + (d.corridor.scaleEnd - d.corridor.scaleStart) * d.u;
-    const scale = Math.min(30, Math.max(15, pos.drawH * .03), this.width * .048) * perspectiveScale;
+    const scale = Math.min(lightKey === 'night' ? 30 : 24, Math.max(15, pos.drawH * .028), this.width * .048) * perspectiveScale;
     const dx = (posAhead.x - pos.x) * d.dir;
     const dy = posAhead.y - pos.y;
     const pitch = Math.max(-.38, Math.min(.38, Math.atan2(dy, Math.max(3,dx)) * .64));
@@ -1215,6 +1230,10 @@ export class ManorCanvasFX {
      ------------------------------------------------------------------------ */
   render(t, dt) {
     const wind = this.getWind(t);
+    if (t >= (this.nextWindSample ?? 0)) {
+      this.onWind?.(wind);
+      this.nextWindSample = t + .25;
+    }
 
     // Pointer parallax stays completely inactive when shift=0 & scale=1.0 (native sharpness)
     const hasPointerParallax =
@@ -1449,7 +1468,7 @@ export class ManorCanvasFX {
             }
             this.hearth.prepareReflection(this.activePhoto);
             const power = hearthPower * campVis * (weather === 'rain' ? .65 : 1);
-            const fuel = fireEnvelope * (weather === 'rain' ? .81 : 1);
+            const fuel = fireEnvelope * (.78 + .22*hearthPower) * (weather === 'rain' ? .81 : 1);
             this.hearth.draw(ctx, dt, fireAnchor, wind, fuel, power);
           }
 

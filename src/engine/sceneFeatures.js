@@ -33,7 +33,7 @@ export const SCENE_FEATURES = {
   openingPushIn: true,
   // Soft layered cloud-mist scroll transition replacing the flat vector SVG ridge silhouette
   cloudScrollTransition: true,
-  // Strictly muted-by-default Web Audio procedural mountain wind + cliffside campfire crackle toggle
+  // Opt-in field recordings with remembered playback preference
   ambientAudio: true,
   // Optional 2.5D foreground cliff/Dragonborn split parallax — disabled to preserve native 4K sharpness
   depthParallax: false

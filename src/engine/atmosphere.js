@@ -137,20 +137,19 @@ export class AtmosphereController {
     this.state.clockFull = `${formatPad(now.hour)}:${formatPad(now.minute)}:${formatPad(now.second)}`;
     this.state.dateStr = `${now.year}.${formatPad(now.month)}.${formatPad(now.day)}`;
 
+    const previous = this.state.timePhase;
     if (this.state.autoTime) {
       const livePhase = getTimePhaseFromBeijingHour(now.hour);
       if (livePhase !== this.state.timePhase) {
         this.state.timePhase = livePhase;
-        this.applyToDOM();
       }
     }
-    this.onChange?.(this.getSnapshot(), 'tick');
+    this.onChange?.(this.getSnapshot(), previous === this.state.timePhase ? 'tick' : 'env');
   }
 
   setTimePhase(phaseId) {
     this.state.autoTime = false;
     this.state.timePhase = phaseId;
-    this.applyToDOM();
     this.onChange?.(this.getSnapshot(), 'env');
   }
 
@@ -158,13 +157,11 @@ export class AtmosphereController {
     this.state.autoTime = true;
     const now = getBeijingDateParts();
     this.state.timePhase = getTimePhaseFromBeijingHour(now.hour);
-    this.applyToDOM();
     this.onChange?.(this.getSnapshot(), 'env');
   }
 
   setWeather(weatherId) {
     this.state.weather = weatherId;
-    this.applyToDOM();
     this.onChange?.(this.getSnapshot(), 'env');
   }
 
