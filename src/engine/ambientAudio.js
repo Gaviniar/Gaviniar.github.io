@@ -30,10 +30,10 @@ function readPreference() {
 export function mixFor({ timePhase, weather, hearthPower, wind }) {
   const night = timePhase === 'night';
   const rain = weather === 'rain';
-  const breeze = night ? .095 : timePhase === 'dusk' ? .22 : .32;
-  const shelter = weather === 'mist' ? .53 : weather === 'snow' ? 1.23 : rain ? .69 : 1;
+  const breeze = night ? .18 : timePhase === 'dusk' ? .28 : .38;
+  const shelter = weather === 'mist' ? .68 : weather === 'snow' ? 1.23 : rain ? .69 : 1;
   return {
-    ridge: breeze * shelter * (.68 + .34 * Math.min(2, wind)),
+    ridge: breeze * shelter * (.52 + .48 * Math.min(2, wind)),
     embers: hearthPower * (night ? .165 : .31) * (rain ? .35 : 1),
     rain: rain ? (night ? .145 : .27) : 0
   };
@@ -172,7 +172,16 @@ export class AmbientAudioEngine {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    source.connect(gain);
+    if (name === 'ridge') {
+      const shelf = ctx.createBiquadFilter();
+      shelf.type = 'lowshelf';
+      shelf.frequency.value = 260;
+      shelf.gain.value = 3.5;
+      source.connect(shelf);
+      shelf.connect(gain);
+    } else {
+      source.connect(gain);
+    }
     gain.connect(this.distance);
     this.loops.set(name, gain);
     source.start(0, Math.random()*buffer.duration);
@@ -183,7 +192,7 @@ export class AmbientAudioEngine {
     if (!this.enabled || this.ctx?.state !== 'running' || document.hidden) return;
     const mix = mixFor(this.state);
     const { stageVis, timePhase } = this.state;
-    this.ramp(this.master.gain, .2 + .8*stageVis, .28);
+    this.ramp(this.master.gain, .3 + .7*stageVis, .28);
     this.ramp(this.distance.frequency, timePhase === 'night' ? 5700 : 15500);
     for (const name of TRACKS) {
       if (this.loops.has(name)) {
@@ -243,16 +252,23 @@ export class AmbientAudioEngine {
     this.events.clear();
   }
 
+  hasBlockingEvent() {
+    for (const entry of this.events) {
+      if (entry.name !== 'sparks') return true;
+    }
+    return false;
+  }
+
   async event(name, volume, pan, endPan = pan) {
     const version = this.revision;
     const buffer = await this.load(name);
     if (!buffer || !this.canPlayEvent() || version !== this.revision) return;
-    const {source,gain} = this.eventNodes(buffer, pan, endPan);
+    const {source,gain} = this.eventNodes(buffer, pan, endPan, name);
     gain.gain.value = volume;
     source.start();
   }
 
-  eventNodes(buffer, pan, endPan = pan) {
+  eventNodes(buffer, pan, endPan = pan, name = '') {
     const ctx = this.ctx;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
@@ -264,7 +280,7 @@ export class AmbientAudioEngine {
       stereo.pan.linearRampToValueAtTime(endPan, ctx.currentTime + buffer.duration);
       gain.connect(stereo).connect(this.distance);
     } else gain.connect(this.distance);
-    const entry = {source,gain};
+    const entry = {source,gain,name};
     this.events.add(entry);
     source.onended = () => this.events.delete(entry);
     return entry;
@@ -277,7 +293,7 @@ export class AmbientAudioEngine {
       if (!this.canPlayEvent()) return;
       const {weather,timePhase} = this.state;
       const side = Math.random()-.5;
-      if (!this.events.size) {
+      if (!this.hasBlockingEvent()) {
         if (weather === 'rain') this.event('thunder', .29, side);
         else if (weather === 'clear' && ['morning','afternoon'].includes(timePhase) && Math.random() < .7) {
           this.event('hawk', .095, side, -side);
@@ -287,24 +303,29 @@ export class AmbientAudioEngine {
     }, 86000 + Math.random()*146000);
   }
 
-  dragonApproach(dir) {
-    if (!this.canPlayEvent() || this.events.size || this.ctx.currentTime < this.nextRoar || Math.random() >= .4) return false;
-    this.nextRoar = this.ctx.currentTime + 300;
-    this.event('roar', this.state.timePhase === 'night' ? .19 : .42, -.55*dir, .26*dir);
+  dragonApproach(dir, force = false) {
+    if (!this.canPlayEvent()) return false;
+    if (!force && (this.hasBlockingEvent() || this.ctx.currentTime < this.nextRoar || Math.random() >= .85)) {
+      return false;
+    }
+    if (!force) this.nextRoar = this.ctx.currentTime + 105;
+    const { timePhase } = this.state;
+    const volume = timePhase === 'night' ? .32 : timePhase === 'dusk' ? .46 : .50;
+    this.event('roar', volume, -.55*dir, .26*dir);
     return true;
   }
 
   // A short, low-pitched brush of air on a visible downstroke.
   async wingbeat(pan) {
-    if (!this.canPlayEvent() || this.events.size || !this.buffers.has('ridge')) return;
+    if (!this.canPlayEvent() || this.hasBlockingEvent() || !this.buffers.has('ridge')) return;
     const version = this.revision;
     const buffer = await this.buffers.get('ridge');
     if (!buffer || version !== this.revision || !this.canPlayEvent()) return;
-    const {source,gain} = this.eventNodes(buffer,pan);
+    const {source,gain} = this.eventNodes(buffer, pan, pan, 'wingbeat');
     source.playbackRate.value = .53;
     const now = this.ctx.currentTime;
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(this.state.timePhase === 'night' ? .045 : .12, now+.19);
+    gain.gain.linearRampToValueAtTime(this.state.timePhase === 'night' ? .10 : .24, now+.19);
     gain.gain.exponentialRampToValueAtTime(.0001, now+.95);
     source.start(now, 19 + Math.random()*4);
     source.stop(now+1);

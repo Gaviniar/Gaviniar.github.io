@@ -1261,7 +1261,7 @@ function boot() {
   const initialSnap = atmosphere.getSnapshot();
   refreshScene(initialSnap);
   canvasFX = new ManorCanvasFX(canvasEl, parallaxEl);
-  canvasFX.onDragonApproach = direction => ambientAudio?.dragonApproach(direction);
+  canvasFX.onDragonApproach = (direction, force) => ambientAudio?.dragonApproach(direction, force);
   canvasFX.onWingbeat = pan => ambientAudio?.wingbeat(pan);
   canvasFX.onWind = wind => ambientAudio?.setWind(wind);
   window.__MANOR_FX__ = canvasFX;

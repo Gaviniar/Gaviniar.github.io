@@ -11,7 +11,7 @@
 | hawk.mp3 | TRP · [210227 Red Tailed Hawk](https://freesound.org/people/TRP/sounds/616926/) | 红尾鵟鸣叫，节选并加入山谷回响 |
 | thunder.mp3 | dr19 · [Distant Thunder isolated.wav](https://freesound.org/people/dr19/sounds/414064/) | 墨尔本远雷，截取前段 |
 | scree.mp3 | AlanCat · [rockfall2a.wav](https://freesound.org/people/AlanCat/sounds/389303/) | 落石，节选并加入山谷回响 |
-| roar.mp3 | Breviceps · [Dragon, several roars, growls and snarls](https://freesound.org/people/Breviceps/sounds/479380/) | 设计音效，截取 15.43–21.30 秒，降调并加入山谷回响 |
+| roar.mp3 | Breviceps · [Dragon, several roars, growls and snarls](https://freesound.org/people/Breviceps/sounds/479380/) | 设计音效，截取 15.43–21.30 秒，轻度降调（约 0.94×）、保留喉音中频泛音并加入山谷回响与响度规范化 |
 
 所有片段都经过滤波和立体声峰值控制。风、火、雨采用不同长度的循环。
 

@@ -586,9 +586,9 @@ export class ManorCanvasFX {
 
   /**
    * Triggers a distant ancient dragon pass along one of the alpine valley corridors.
-   * Exposed via window.__MANOR_FX__.spawnDragon(corridorIdx) for inspection.
+   * Exposed via window.__MANOR_FX__.spawnDragon(corridorIdx, forceRoar = true) for inspection.
    */
-  spawnDragon(corridorIdx = null) {
+  spawnDragon(corridorIdx = null, forceRoar = true) {
     const isPortrait = this.width / Math.max(1, this.height) <= 0.85;
     let idx;
     if (typeof corridorIdx === 'number' && corridorIdx >= 0 && corridorIdx < DRAGON_CORRIDORS.length) {
@@ -620,7 +620,11 @@ export class ManorCanvasFX {
       bank: .25,
       altSeed: Math.random() * Math.PI * 2
     };
-    this.dragon.delay = this.onDragonApproach?.(this.dragon.dir) ? 3.5 : 0;
+    const force =
+      typeof forceRoar === 'object' && forceRoar !== null
+        ? Boolean(forceRoar.force ?? forceRoar.forceRoar ?? true)
+        : Boolean(forceRoar);
+    this.dragon.delay = this.onDragonApproach?.(this.dragon.dir, force) ? 1.8 : 0;
   }
 
   /* ------------------------------------------------------------------------
@@ -1132,7 +1136,7 @@ export class ManorCanvasFX {
     if (!this.dragon) {
       this.dragonCooldown -= dt;
       if (this.dragonCooldown <= 0) {
-        this.spawnDragon();
+        this.spawnDragon(null, false);
       }
       return;
     }
